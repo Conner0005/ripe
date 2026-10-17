@@ -13,6 +13,8 @@ public struct PomodoroSettings: Codable, Equatable {
     public var longBreakMinutes = 15
     public var longBreakEvery = 4
     public var hotkeyEnabled = true
+    /// Double-tapping ⌥ Option starts/pauses; off by default because it needs Input Monitoring permission.
+    public var doubleTapOptionEnabled = false
     public var appTrackingEnabled = true
     /// Apps the user unticked for the share card; empty means every top app is shown.
     public var shareHiddenApps: Set<String> = []
@@ -46,6 +48,7 @@ public struct PomodoroSettings: Codable, Equatable {
         longBreakMinutes = try container.decodeIfPresent(Int.self, forKey: .longBreakMinutes) ?? fallback.longBreakMinutes
         longBreakEvery = try container.decodeIfPresent(Int.self, forKey: .longBreakEvery) ?? fallback.longBreakEvery
         hotkeyEnabled = try container.decodeIfPresent(Bool.self, forKey: .hotkeyEnabled) ?? fallback.hotkeyEnabled
+        doubleTapOptionEnabled = try container.decodeIfPresent(Bool.self, forKey: .doubleTapOptionEnabled) ?? fallback.doubleTapOptionEnabled
         appTrackingEnabled = try container.decodeIfPresent(Bool.self, forKey: .appTrackingEnabled) ?? fallback.appTrackingEnabled
         shareHiddenApps = try container.decodeIfPresent(Set<String>.self, forKey: .shareHiddenApps) ?? fallback.shareHiddenApps
     }

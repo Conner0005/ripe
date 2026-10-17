@@ -77,7 +77,25 @@ struct SettingsView: View {
                 if let loginError {
                     Text(loginError).font(.caption).foregroundStyle(.red)
                 }
-                Toggle("Start/pause with ⌥⌘P from any app", isOn: $model.settings.hotkeyEnabled)
+                Toggle("Start/pause with ⌃⌥⌘P from any app", isOn: $model.settings.hotkeyEnabled)
+                Toggle("Start/pause by double-tapping ⌥ Option", isOn: $model.settings.doubleTapOptionEnabled)
+                if model.doubleTapNeedsPermission {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Allow Ripe under Input Monitoring in System Settings, then click Check Again. macOS may ask you to reopen Ripe.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        HStack {
+                            Button("Open Input Monitoring") {
+                                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!)
+                            }
+                            Button("Check Again") { model.retryDoubleTap() }
+                        }
+                    }
+                } else {
+                    Text("Needs Input Monitoring permission. Ripe only watches for the ⌥ key and never records what you type.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .formStyle(.grouped)

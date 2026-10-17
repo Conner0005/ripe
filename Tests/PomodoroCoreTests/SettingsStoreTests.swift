@@ -71,4 +71,9 @@ final class SettingsStoreTests: XCTestCase {
         store.save(settings)
         XCTAssertEqual(store.load().shareHiddenApps, ["Slack"])
     }
+
+    func testDoubleTapOptionDefaultsOffWhenMissing() {
+        defaults.set(Data(#"{"workMinutes":40}"#.utf8), forKey: SettingsStore.key)
+        XCTAssertFalse(SettingsStore(defaults: defaults).load().doubleTapOptionEnabled)
+    }
 }

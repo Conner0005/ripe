@@ -7,7 +7,7 @@ final class AppModel: ObservableObject {
     @Published var settings: PomodoroSettings {
         didSet {
             settingsStore.save(settings)
-            applyHotKey()
+            applyShortcuts()
         }
     }
     @Published private(set) var status: EngineStatus = .idle
@@ -15,6 +15,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var remaining: TimeInterval = 0
     @Published private(set) var totalCycles = 0
     @Published private(set) var summary: StatsSummary
+    /// Double-tap ⌥ is on but Input Monitoring hasn't been allowed yet.
+    @Published private(set) var doubleTapNeedsPermission = false
 
     private let engine = TimerEngine()
     private let settingsStore: SettingsStore
@@ -29,6 +31,10 @@ final class AppModel: ObservableObject {
     private lazy var hotKey = HotKey { [weak self] in
         MainActor.assumeIsolated { self?.togglePause() }
     }
+    private lazy var optionDoubleTap = OptionDoubleTap { [weak self] in
+        MainActor.assumeIsolated { self?.togglePause() }
+    }
+    private var askedForInputMonitoring = false
 
     init() {
         let settingsStore = SettingsStore()
@@ -46,7 +52,7 @@ final class AppModel: ObservableObject {
             MainActor.assumeIsolated { self?.pause(reason: .sleep) }
         }
         notifier.requestAuthorization()
-        applyHotKey()
+        applyShortcuts()
     }
 
     func togglePause() {
@@ -77,8 +83,23 @@ final class AppModel: ObservableObject {
 
     var records: [WorkRecord] { statsStore.records }
 
-    private func applyHotKey() {
+    /// Tries double-tap ⌥ again, e.g. after the user allowed Input Monitoring.
+    func retryDoubleTap() {
+        applyShortcuts()
+    }
+
+    private func applyShortcuts() {
         if settings.hotkeyEnabled { hotKey.register() } else { hotKey.unregister() }
+        if settings.doubleTapOptionEnabled {
+            doubleTapNeedsPermission = !optionDoubleTap.start()
+            if doubleTapNeedsPermission && !askedForInputMonitoring {
+                askedForInputMonitoring = true
+                OptionDoubleTap.requestPermission()
+            }
+        } else {
+            optionDoubleTap.stop()
+            doubleTapNeedsPermission = false
+        }
     }
 
     private func start() {
