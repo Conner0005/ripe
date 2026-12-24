@@ -36,6 +36,44 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            Section("Daily goal") {
+                Toggle("Set a daily goal", isOn: $model.settings.goalEnabled)
+                Stepper("Goal: \(goal.sessions) \(goal.sessions == 1 ? "session" : "sessions") a day",
+                        value: goalSessions, in: PomodoroSettings.goalRange)
+                    .disabled(!model.settings.goalEnabled)
+                LabeledContent("Days") {
+                    HStack(spacing: 4) {
+                        ForEach(orderedWeekdays, id: \.self) { weekday in
+                            Toggle(Calendar.current.shortWeekdaySymbols[weekday - 1], isOn: goalWeekday(weekday))
+                                .toggleStyle(.button)
+                                .controlSize(.small)
+                        }
+                    }
+                }
+                .disabled(!model.settings.goalEnabled)
+                Text("Other days never break your streak. Changes apply from today; earlier days keep the goal they had.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Section("Labels") {
+                if model.settings.labels.isEmpty {
+                    Text("Add labels from the menu bar window to see where your focus time goes.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(model.settings.labels, id: \.self) { label in
+                        HStack {
+                            Text(label)
+                            Spacer()
+                            Button("Remove") { model.settings.removeLabel(label) }
+                                .accessibilityLabel("Remove \(label)")
+                        }
+                    }
+                    Text("Time already logged under a removed label stays in Statistics.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
             Section("Alerts") {
                 Toggle("Play sound", isOn: $model.settings.soundEnabled)
                 Picker("Sound", selection: $model.settings.soundName) {
@@ -101,5 +139,29 @@ struct SettingsView: View {
         .formStyle(.grouped)
         // A grouped Form scrolls, so it has no natural height; without one the window opens as a bare title bar.
         .frame(width: 400, height: 680)
+    }
+
+    private var goal: GoalRule { model.settings.goal }
+
+    private var goalSessions: Binding<Int> {
+        Binding(
+            get: { goal.sessions },
+            set: { model.settings.setGoal(sessions: $0, weekdays: goal.weekdays, now: Date()) }
+        )
+    }
+
+    /// Unticking the last day does nothing, so there's always a day to aim for.
+    private func goalWeekday(_ weekday: Int) -> Binding<Bool> {
+        Binding(
+            get: { goal.weekdays.contains(weekday) },
+            set: { isOn in
+                let weekdays = isOn ? goal.weekdays.union([weekday]) : goal.weekdays.subtracting([weekday])
+                model.settings.setGoal(sessions: goal.sessions, weekdays: weekdays, now: Date())
+            }
+        )
+    }
+
+    private var orderedWeekdays: [Int] {
+        (0..<7).map { (Calendar.current.firstWeekday - 1 + $0) % 7 + 1 }
     }
 }

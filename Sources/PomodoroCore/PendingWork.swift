@@ -19,6 +19,6 @@ public struct PendingWork: Equatable {
         let idleInPhase = max(0, idleSeconds - now.timeIntervalSince(phaseEnd))
         let seconds = max(0, record.seconds - Int(idleInPhase.rounded()))
         return WorkRecord(start: record.start, seconds: seconds, completed: record.completed,
-                          apps: record.apps.flatMap { AppTally.scale($0, to: seconds) })
+                          apps: record.apps.flatMap { AppTally.scale($0, to: seconds) }, label: record.label)
     }
 }

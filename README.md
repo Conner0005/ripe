@@ -5,8 +5,11 @@ A Pomodoro timer that lives in your Mac's menu bar. The tomato ripens from green
 - Work / break / long-break cycles with sounds and notifications
 - Auto-pause when you step away; pauses when your Mac sleeps
 - Start/pause from any app with ⌃⌥⌘P, or (optional) by double-tapping ⌥ Option
+- Label sessions to see how much time each kind of work gets
+- Daily goal and streak, counted only on the weekdays you pick
 - Statistics: today, this week, best focus hours, and which apps you focused in
 - Share your week as an Instagram Story image (1080×1920), or copy a transparent sticker to paste over your own photo
+- A weekly harvest basket with one tomato per finished session, also shareable as a Story image
 
 Everything stays on your Mac. App tracking records only app names and seconds, and can be turned off in Settings.
 

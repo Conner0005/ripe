@@ -1,5 +1,11 @@
 import Foundation
 
+public struct LabelTime: Equatable, Identifiable {
+    public let name: String
+    public let seconds: Int
+    public var id: String { name }
+}
+
 public struct AppTime: Equatable, Identifiable {
     public let name: String
     public let seconds: Int
@@ -34,15 +40,28 @@ public enum FocusInsights {
 
     /// Apps with the most focus time over the last 7 days (today and the 6 days before).
     public static func topApps(records: [WorkRecord], now: Date, limit: Int = 5, calendar: Calendar = .current) -> [AppTime] {
-        let firstDay = calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: now))!
         var totals: [String: Int] = [:]
-        for record in records where calendar.startOfDay(for: record.start) >= firstDay {
+        for record in lastWeek(of: records, now: now, calendar: calendar) {
             for (name, seconds) in record.apps ?? [:] { totals[name, default: 0] += seconds }
         }
-        return totals
-            .map { AppTime(name: $0.key, seconds: $0.value) }
-            .sorted { $0.seconds != $1.seconds ? $0.seconds > $1.seconds : $0.name < $1.name }
-            .prefix(limit)
-            .map { $0 }
+        return ranked(totals, limit: limit).map { AppTime(name: $0.key, seconds: $0.value) }
+    }
+
+    /// Labels with the most focus time over the last 7 days. Unlabelled time is left out.
+    public static func topLabels(records: [WorkRecord], now: Date, limit: Int = 5, calendar: Calendar = .current) -> [LabelTime] {
+        var totals: [String: Int] = [:]
+        for record in lastWeek(of: records, now: now, calendar: calendar) {
+            if let label = record.label { totals[label, default: 0] += record.seconds }
+        }
+        return ranked(totals, limit: limit).map { LabelTime(name: $0.key, seconds: $0.value) }
+    }
+
+    private static func lastWeek(of records: [WorkRecord], now: Date, calendar: Calendar) -> [WorkRecord] {
+        let firstDay = calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: now))!
+        return records.filter { calendar.startOfDay(for: $0.start) >= firstDay }
+    }
+
+    private static func ranked(_ totals: [String: Int], limit: Int) -> [(key: String, value: Int)] {
+        Array(totals.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.prefix(limit))
     }
 }

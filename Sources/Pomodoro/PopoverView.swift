@@ -5,14 +5,16 @@ import SwiftUI
 /// The panel shown when clicking the menu bar icon: time left in a progress ring, session dots, and controls.
 struct PopoverView: View {
     @ObservedObject var model: AppModel
+    @State private var isAddingLabel = false
 
     var body: some View {
         VStack(spacing: 16) {
             header
+            LabelPicker(settings: $model.settings, isAdding: $isAddingLabel)
             ring
             sessionDots
             controls
-            todayLine
+            today
             Divider()
             footer
         }
@@ -78,7 +80,7 @@ struct PopoverView: View {
                 model.togglePause()
             }
             .help(primaryHelp)
-            .keyboardShortcut(.space, modifiers: [])
+            .keyboardShortcut(isAddingLabel ? nil : KeyboardShortcut(.space, modifiers: [])) // Space types while naming a label
             roundButton("stop.fill", size: 36, filled: false) { model.stop() }
                 .help("Stop")
                 .disabled(isIdle)
@@ -86,14 +88,29 @@ struct PopoverView: View {
         }
     }
 
-    private var todayLine: some View {
-        HStack {
-            Label("Today", systemImage: "flame.fill")
-                .foregroundStyle(.secondary)
-            Spacer()
-            let sessions = model.summary.todaySessions
-            Text("\(TimeFormat.duration(model.summary.todaySeconds)) · \(sessions) \(sessions == 1 ? "session" : "sessions")")
-                .monospacedDigit()
+    private var today: some View {
+        VStack(spacing: 8) {
+            HStack {
+                Label("Today", systemImage: showsGoal && model.goal.isMet ? "checkmark.circle.fill" : "target")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("\(TimeFormat.duration(model.summary.todaySeconds)) · \(todaySessionsText)")
+                    .monospacedDigit()
+            }
+            if showsGoal {
+                ProgressView(value: model.goal.fraction)
+                    .tint(Color(red: 0.93, green: 0.33, blue: 0.27))
+                    .accessibilityLabel("Daily goal")
+            }
+            if model.settings.goalEnabled && model.goal.streak > 0 {
+                HStack {
+                    Label("Streak", systemImage: "flame.fill")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text("\(model.goal.streak) \(model.goal.streak == 1 ? "day" : "days")")
+                        .monospacedDigit()
+                }
+            }
         }
         .font(.callout)
     }
@@ -142,6 +159,15 @@ struct PopoverView: View {
     }
 
     // MARK: Derived state
+
+    /// Days off show plain numbers, without a target to miss.
+    private var showsGoal: Bool { model.settings.goalEnabled && model.goal.isActiveToday }
+
+    private var todaySessionsText: String {
+        let sessions = model.summary.todaySessions
+        if showsGoal { return "\(sessions) of \(model.goal.goal)" }
+        return "\(sessions) \(sessions == 1 ? "session" : "sessions")"
+    }
 
     private var isIdle: Bool { model.status == .idle }
 

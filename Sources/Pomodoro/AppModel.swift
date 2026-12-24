@@ -8,6 +8,7 @@ final class AppModel: ObservableObject {
         didSet {
             settingsStore.save(settings)
             applyShortcuts()
+            if settings.goalRules != oldValue.goalRules { refreshSummary() }
         }
     }
     @Published private(set) var status: EngineStatus = .idle
@@ -15,6 +16,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var remaining: TimeInterval = 0
     @Published private(set) var totalCycles = 0
     @Published private(set) var summary: StatsSummary
+    @Published private(set) var goal: GoalProgress
     /// Double-tap ⌥ is on but Input Monitoring hasn't been allowed yet.
     @Published private(set) var doubleTapNeedsPermission = false
 
@@ -43,8 +45,10 @@ final class AppModel: ObservableObject {
         let statsStore = StatsStore(fileURL: statsURL)
         self.settingsStore = settingsStore
         self.statsStore = statsStore
-        self.settings = settingsStore.load()
+        let settings = settingsStore.load()
+        self.settings = settings
         self.summary = StatsSummary(records: statsStore.records, now: Date())
+        self.goal = GoalProgress(records: statsStore.records, rules: settings.goalRules, now: Date())
 
         sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
@@ -79,6 +83,7 @@ final class AppModel: ObservableObject {
 
     func refreshSummary() {
         summary = StatsSummary(records: statsStore.records, now: Date())
+        goal = GoalProgress(records: statsStore.records, rules: settings.goalRules, now: Date())
     }
 
     var records: [WorkRecord] { statsStore.records }
@@ -184,7 +189,8 @@ final class AppModel: ObservableObject {
             switch event {
             case .workLogged(let logged):
                 let apps = settings.appTrackingEnabled ? appTally.scaled(to: logged.seconds) : nil
-                let record = WorkRecord(start: logged.start, seconds: logged.seconds, completed: logged.completed, apps: apps)
+                let record = WorkRecord(start: logged.start, seconds: logged.seconds, completed: logged.completed,
+                                        apps: apps, label: settings.currentLabel)
                 appTally = AppTally()
                 sequenceWorkedSeconds += record.seconds
                 commitPendingWork()

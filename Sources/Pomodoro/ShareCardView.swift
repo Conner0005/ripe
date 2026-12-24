@@ -84,13 +84,17 @@ struct ShareCardView: View {
 enum ShareCard {
     /// Renders the card to a PNG in a temporary folder; nil if rendering fails.
     static func png(for data: ShareCardData, now: Date) -> URL? {
-        let renderer = ImageRenderer(content: ShareCardView(data: data))
+        png(of: ShareCardView(data: data), name: "Ripe-week", now: now)
+    }
+
+    static func png(of card: some View, name: String, now: Date) -> URL? {
+        let renderer = ImageRenderer(content: card)
         renderer.scale = 1
         guard let cgImage = renderer.cgImage,
               let png = NSBitmapImageRep(cgImage: cgImage).representation(using: .png, properties: [:]) else { return nil }
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Ripe-week-\(formatter.string(from: now)).png")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(name)-\(formatter.string(from: now)).png")
         do {
             try png.write(to: url)
             return url
