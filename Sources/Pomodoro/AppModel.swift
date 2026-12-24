@@ -17,6 +17,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var totalCycles = 0
     @Published private(set) var summary: StatsSummary
     @Published private(set) var goal: GoalProgress
+    /// The last 7 days of sessions; the last entry is today.
+    @Published private(set) var week: [DayLog]
+    @Published private(set) var phaseStart: Date?
     /// Double-tap ⌥ is on but Input Monitoring hasn't been allowed yet.
     @Published private(set) var doubleTapNeedsPermission = false
 
@@ -49,6 +52,7 @@ final class AppModel: ObservableObject {
         self.settings = settings
         self.summary = StatsSummary(records: statsStore.records, now: Date())
         self.goal = GoalProgress(records: statsStore.records, rules: settings.goalRules, now: Date())
+        self.week = DayLog.week(records: statsStore.records, now: Date())
 
         sleepObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
@@ -84,9 +88,28 @@ final class AppModel: ObservableObject {
     func refreshSummary() {
         summary = StatsSummary(records: statsStore.records, now: Date())
         goal = GoalProgress(records: statsStore.records, rules: settings.goalRules, now: Date())
+        week = DayLog.week(records: statsStore.records, now: Date())
     }
 
     var records: [WorkRecord] { statsStore.records }
+
+    /// The focus session in progress, for today's timeline; nil during breaks and when idle.
+    var session: RunningSession? {
+        guard let phase, phase.kind == .work, phase.duration > 0,
+              let phaseStart, Calendar.current.isDateInToday(phaseStart) else { return nil }
+        return RunningSession(start: DayLog.hour(of: phaseStart), length: phase.duration / 3600,
+                              progress: 1 - remaining / phase.duration, label: settings.currentLabel)
+    }
+
+    /// Changes the label of a saved session; `record` is its position in `records`.
+    func setLabel(_ label: String?, forRecord record: Int) {
+        do {
+            try statsStore.setLabel(label, at: record)
+        } catch {
+            NSAlert(error: error).runModal()
+        }
+        refreshSummary()
+    }
 
     /// Tries double-tap ⌥ again, e.g. after the user allowed Input Monitoring.
     func retryDoubleTap() {
@@ -234,6 +257,7 @@ final class AppModel: ObservableObject {
     private func sync() {
         status = engine.status
         phase = engine.currentPhase
+        phaseStart = engine.currentPhaseStart
         remaining = engine.remaining
         totalCycles = engine.totalCycles
     }

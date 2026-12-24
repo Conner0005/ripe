@@ -72,6 +72,23 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(store.load().shareHiddenApps, ["Slack"])
     }
 
+    func testAppearanceFollowsTheMacByDefaultAndRoundTrips() {
+        let store = SettingsStore(defaults: defaults)
+        defaults.set(Data(#"{"workMinutes":40}"#.utf8), forKey: SettingsStore.key)
+        var settings = store.load()
+        XCTAssertEqual(settings.appearance, .system)
+        settings.appearance = .light
+        store.save(settings)
+        XCTAssertEqual(store.load().appearance, .light)
+    }
+
+    func testUnknownAppearanceKeepsOtherSettings() {
+        defaults.set(Data(#"{"workMinutes":40,"appearance":"sepia"}"#.utf8), forKey: SettingsStore.key)
+        let settings = SettingsStore(defaults: defaults).load()
+        XCTAssertEqual(settings.appearance, .system)
+        XCTAssertEqual(settings.workMinutes, 40)
+    }
+
     func testDoubleTapOptionDefaultsOffWhenMissing() {
         defaults.set(Data(#"{"workMinutes":40}"#.utf8), forKey: SettingsStore.key)
         XCTAssertFalse(SettingsStore(defaults: defaults).load().doubleTapOptionEnabled)

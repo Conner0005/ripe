@@ -1,9 +1,11 @@
 import Foundation
 
 public struct LabelTime: Equatable, Identifiable {
-    public let name: String
+    /// Nil for unlabelled sessions.
+    public let label: String?
     public let seconds: Int
-    public var id: String { name }
+    public let sessions: Int
+    public var id: String? { label }
 }
 
 public struct AppTime: Equatable, Identifiable {
@@ -38,7 +40,7 @@ public enum FocusInsights {
         return best
     }
 
-    /// Apps with the most focus time over the last 7 days (today and the 6 days before).
+    /// Apps with the most focus time over the 7 days ending on `now`.
     public static func topApps(records: [WorkRecord], now: Date, limit: Int = 5, calendar: Calendar = .current) -> [AppTime] {
         var totals: [String: Int] = [:]
         for record in lastWeek(of: records, now: now, calendar: calendar) {
@@ -47,18 +49,23 @@ public enum FocusInsights {
         return ranked(totals, limit: limit).map { AppTime(name: $0.key, seconds: $0.value) }
     }
 
-    /// Labels with the most focus time over the last 7 days. Unlabelled time is left out.
-    public static func topLabels(records: [WorkRecord], now: Date, limit: Int = 5, calendar: Calendar = .current) -> [LabelTime] {
-        var totals: [String: Int] = [:]
-        for record in lastWeek(of: records, now: now, calendar: calendar) {
-            if let label = record.label { totals[label, default: 0] += record.seconds }
-        }
-        return ranked(totals, limit: limit).map { LabelTime(name: $0.key, seconds: $0.value) }
+    /// Focus time per label over the 7 days ending on `now`, most first, with unlabelled time at the end.
+    public static func weekLabels(records: [WorkRecord], now: Date, calendar: Calendar = .current) -> [LabelTime] {
+        Dictionary(grouping: lastWeek(of: records, now: now, calendar: calendar), by: \.label)
+            .map { label, records in
+                LabelTime(label: label, seconds: records.reduce(0) { $0 + $1.seconds }, sessions: records.filter(\.completed).count)
+            }
+            .sorted { a, b in
+                guard let first = a.label else { return false }
+                guard let second = b.label else { return true }
+                return a.seconds != b.seconds ? a.seconds > b.seconds : first < second
+            }
     }
 
     private static func lastWeek(of records: [WorkRecord], now: Date, calendar: Calendar) -> [WorkRecord] {
         let firstDay = calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: now))!
-        return records.filter { calendar.startOfDay(for: $0.start) >= firstDay }
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))!
+        return records.filter { calendar.startOfDay(for: $0.start) >= firstDay && $0.start < tomorrow }
     }
 
     private static func ranked(_ totals: [String: Int], limit: Int) -> [(key: String, value: Int)] {

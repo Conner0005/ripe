@@ -71,14 +71,58 @@ final class LabelTests: XCTestCase {
                        WorkRecord(start: start, seconds: 1460, completed: true, label: "Thesis"))
     }
 
-    func testTopLabelsCoverTheLastWeekAndSkipUnlabelled() {
+    func testWeekLabelsCoverTheLastWeekWithUnlabelledLast() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        func record(_ label: String?, _ seconds: Int, daysAgo: Double = 0) -> WorkRecord {
-            WorkRecord(start: now - daysAgo * 86_400, seconds: seconds, completed: true, label: label)
+        func record(_ label: String?, _ seconds: Int, daysAgo: Double = 0, completed: Bool = true) -> WorkRecord {
+            WorkRecord(start: now - daysAgo * 86_400, seconds: seconds, completed: completed, label: label)
         }
-        let records = [record("A", 100), record("B", 300), record("A", 250, daysAgo: 2), record(nil, 999), record("C", 999, daysAgo: 8)]
-        let top = FocusInsights.topLabels(records: records, now: now)
-        XCTAssertEqual(top.map(\.name), ["A", "B"])
-        XCTAssertEqual(top.map(\.seconds), [350, 300])
+        let records = [record("A", 100), record("B", 300), record("A", 250, daysAgo: 2, completed: false),
+                       record(nil, 999), record("C", 999, daysAgo: 8)]
+        XCTAssertEqual(FocusInsights.weekLabels(records: records, now: now), [
+            LabelTime(label: "A", seconds: 350, sessions: 1),
+            LabelTime(label: "B", seconds: 300, sessions: 1),
+            LabelTime(label: nil, seconds: 999, sessions: 1),
+        ])
+    }
+
+    func testWeekLabelsCanEndOnAnEarlierDay() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let records = [WorkRecord(start: now, seconds: 100, completed: true, label: "New"),
+                       WorkRecord(start: now - 7 * 86_400, seconds: 200, completed: true, label: "Old")]
+        XCTAssertEqual(FocusInsights.weekLabels(records: records, now: now - 7 * 86_400).map(\.label), ["Old"])
+    }
+
+    func testNewLabelsGetDifferentColorsThenReuse() {
+        var settings = PomodoroSettings()
+        for index in 0..<9 { settings.addLabel("L\(index)") }
+        XCTAssertEqual((0..<9).map { settings.labelColors["L\($0)"] }, [0, 1, 2, 3, 4, 5, 6, 7, 0])
+    }
+
+    func testRemovedLabelKeepsItsColorAndFreesItForOthers() {
+        var settings = PomodoroSettings()
+        settings.addLabel("Thesis")
+        settings.addLabel("Reading")
+        settings.removeLabel("Thesis")
+        XCTAssertEqual(settings.color(for: "Thesis").name, "Tomato")
+        settings.addLabel("Lab")
+        XCTAssertEqual(settings.color(for: "Lab").name, "Tomato")
+        XCTAssertEqual(settings.color(for: nil), .none)
+        XCTAssertEqual(settings.color(for: "Never added"), .none)
+    }
+
+    func testSetColorIgnoresUnknownLabelsAndColors() {
+        var settings = PomodoroSettings()
+        settings.addLabel("Thesis")
+        settings.setColor(3, for: "Thesis")
+        settings.setColor(99, for: "Thesis")
+        settings.setColor(1, for: "Nope")
+        XCTAssertEqual(settings.labelColors, ["Thesis": 3])
+    }
+
+    func testLabelsSavedBeforeColorsGetThemOnLoad() throws {
+        let json = #"{"labels":["Thesis","Reading"],"currentLabel":"Reading"}"#
+        let settings = try JSONDecoder().decode(PomodoroSettings.self, from: Data(json.utf8)).clamped()
+        XCTAssertEqual(settings.labelColors, ["Thesis": 0, "Reading": 1])
+        XCTAssertEqual(settings.currentLabel, "Reading")
     }
 }

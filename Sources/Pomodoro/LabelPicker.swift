@@ -27,9 +27,15 @@ struct LabelPicker: View {
             Divider()
             Button("New Label…") { isAdding = true }
         } label: {
-            Label(settings.currentLabel ?? "Add a label", systemImage: "tag.fill")
+            HStack(spacing: 5) {
+                Text(settings.currentLabel ?? "Add a label").fontWeight(.semibold)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+            }
+            .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
         .fixedSize()
         .help("What this session is for")
     }

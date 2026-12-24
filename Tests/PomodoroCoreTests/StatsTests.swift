@@ -53,6 +53,29 @@ final class StatsStoreTests: XCTestCase {
                        [WorkRecord(start: Date(timeIntervalSinceReferenceDate: 0), seconds: 1500, completed: true)])
     }
 
+    func testChangingALabelIsSavedAndKeepsTheRest() throws {
+        let first = WorkRecord(start: Date(timeIntervalSince1970: 1_000_000), seconds: 60, completed: true, apps: ["Xcode": 60], label: "A")
+        let second = WorkRecord(start: Date(timeIntervalSince1970: 1_000_100), seconds: 30, completed: false)
+        let store = StatsStore(fileURL: fileURL)
+        try store.append(first)
+        try store.append(second)
+        try store.setLabel("B", at: 0)
+        try store.setLabel("C", at: 7) // no such session
+        let relabelled = WorkRecord(start: first.start, seconds: 60, completed: true, apps: ["Xcode": 60], label: "B")
+        XCTAssertEqual(store.records, [relabelled, second])
+        XCTAssertEqual(StatsStore(fileURL: fileURL).records, [relabelled, second])
+        try store.setLabel(nil, at: 0)
+        XCTAssertNil(StatsStore(fileURL: fileURL).records[0].label)
+    }
+
+    func testFailedLabelChangeLeavesTheSessionAlone() throws {
+        let store = StatsStore(fileURL: fileURL)
+        try store.append(WorkRecord(start: Date(timeIntervalSince1970: 1_000_000), seconds: 60, completed: true, label: "A"))
+        try FileManager.default.removeItem(at: dir)
+        XCTAssertThrowsError(try store.setLabel("B", at: 0))
+        XCTAssertEqual(store.records[0].label, "A")
+    }
+
     func testAppsRoundTripAndNilIsNotWritten() throws {
         let withApps = WorkRecord(start: Date(timeIntervalSince1970: 1_000_000), seconds: 60, completed: true, apps: ["Xcode": 60])
         let without = WorkRecord(start: Date(timeIntervalSince1970: 1_000_100), seconds: 30, completed: false)

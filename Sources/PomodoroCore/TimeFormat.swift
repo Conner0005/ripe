@@ -22,6 +22,11 @@ public enum TimeFormat {
         return "\(minutes)m"
     }
 
+    /// "9am", "12pm"; 0 and 24 are both "12am".
+    public static func hour(_ hour: Int) -> String {
+        "\(hour12(hour))\(hour % 24 < 12 ? "am" : "pm")"
+    }
+
     /// A two-hour window starting at `start` (0–23): "9–11am", "11am–1pm", "11pm–1am".
     public static func hourRange(start: Int) -> String {
         let end = (start + 2) % 24

@@ -9,6 +9,15 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section("Appearance") {
+                Picker("Appearance", selection: $model.settings.appearance) {
+                    Text("System").tag(AppearanceMode.system)
+                    Text("Light").tag(AppearanceMode.light)
+                    Text("Dark").tag(AppearanceMode.dark)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            }
             Section("Timer") {
                 Stepper("Work: \(model.settings.workMinutes) min",
                         value: $model.settings.workMinutes, in: PomodoroSettings.workRange)
@@ -63,8 +72,16 @@ struct SettingsView: View {
                 } else {
                     ForEach(model.settings.labels, id: \.self) { label in
                         HStack {
-                            Text(label)
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(Color(model.settings.color(for: label)))
+                                .frame(width: 14, height: 14)
+                            Text(label).lineLimit(1)
                             Spacer()
+                            Picker("Colour for \(label)", selection: labelColor(label)) {
+                                ForEach(LabelColor.palette.indices, id: \.self) { Text(LabelColor.palette[$0].name).tag($0) }
+                            }
+                            .labelsHidden()
+                            .fixedSize()
                             Button("Remove") { model.settings.removeLabel(label) }
                                 .accessibilityLabel("Remove \(label)")
                         }
@@ -139,6 +156,14 @@ struct SettingsView: View {
         .formStyle(.grouped)
         // A grouped Form scrolls, so it has no natural height; without one the window opens as a bare title bar.
         .frame(width: 400, height: 680)
+        .windowAppearance(model.settings.appearance)
+    }
+
+    private func labelColor(_ label: String) -> Binding<Int> {
+        Binding(
+            get: { model.settings.labelColors[label] ?? 0 },
+            set: { model.settings.setColor($0, for: label) }
+        )
     }
 
     private var goal: GoalRule { model.settings.goal }

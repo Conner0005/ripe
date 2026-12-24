@@ -1,5 +1,10 @@
 import Foundation
 
+/// Light or dark for Ripe's windows, whatever the Mac is set to.
+public enum AppearanceMode: String, Codable, CaseIterable {
+    case system, light, dark
+}
+
 public struct PomodoroSettings: Codable, Equatable {
     public var workMinutes = 25
     public var breakMinutes = 5
@@ -18,11 +23,14 @@ public struct PomodoroSettings: Codable, Equatable {
     public var appTrackingEnabled = true
     /// Apps the user unticked for the share card; empty means every top app is shown.
     public var shareHiddenApps: Set<String> = []
+    public var appearance = AppearanceMode.system
     public var goalEnabled = true
     /// Oldest first; change it with `setGoal`.
     public private(set) var goalRules: [GoalRule] = [.initial]
     /// In the order they were added; change them with `addLabel` and `removeLabel`.
     public private(set) var labels: [String] = []
+    /// Position in `LabelColor.palette` for each label. Removed labels keep theirs, so past sessions stay coloured.
+    public private(set) var labelColors: [String: Int] = [:]
     /// Attached to each work record as it's logged.
     public var currentLabel: String?
 
@@ -60,9 +68,12 @@ public struct PomodoroSettings: Codable, Equatable {
         doubleTapOptionEnabled = try container.decodeIfPresent(Bool.self, forKey: .doubleTapOptionEnabled) ?? fallback.doubleTapOptionEnabled
         appTrackingEnabled = try container.decodeIfPresent(Bool.self, forKey: .appTrackingEnabled) ?? fallback.appTrackingEnabled
         shareHiddenApps = try container.decodeIfPresent(Set<String>.self, forKey: .shareHiddenApps) ?? fallback.shareHiddenApps
+        // An unknown mode, e.g. from a newer version, must not throw away every other setting.
+        appearance = (try? container.decodeIfPresent(AppearanceMode.self, forKey: .appearance)) ?? fallback.appearance
         goalEnabled = try container.decodeIfPresent(Bool.self, forKey: .goalEnabled) ?? fallback.goalEnabled
         goalRules = try container.decodeIfPresent([GoalRule].self, forKey: .goalRules) ?? fallback.goalRules
         labels = try container.decodeIfPresent([String].self, forKey: .labels) ?? fallback.labels
+        labelColors = try container.decodeIfPresent([String: Int].self, forKey: .labelColors) ?? fallback.labelColors
         currentLabel = try container.decodeIfPresent(String.self, forKey: .currentLabel)
     }
 
@@ -84,7 +95,27 @@ public struct PomodoroSettings: Codable, Equatable {
             currentLabel = existing
         } else {
             labels.append(label)
+            assignColor(to: label)
             currentLabel = label
+        }
+    }
+
+    public func color(for label: String?) -> LabelColor {
+        guard let label, let index = labelColors[label], LabelColor.palette.indices.contains(index) else { return .none }
+        return LabelColor.palette[index]
+    }
+
+    public mutating func setColor(_ index: Int, for label: String) {
+        guard labels.contains(label), LabelColor.palette.indices.contains(index) else { return }
+        labelColors[label] = index
+    }
+
+    /// Gives a label the first of the colours that the fewest listed labels use, unless it already has one.
+    private mutating func assignColor(to label: String) {
+        if let index = labelColors[label], LabelColor.palette.indices.contains(index) { return }
+        let used = labels.filter { $0 != label }.compactMap { labelColors[$0] }
+        labelColors[label] = LabelColor.palette.indices.min { a, b in
+            used.filter { $0 == a }.count < used.filter { $0 == b }.count
         }
     }
 
@@ -106,6 +137,7 @@ public struct PomodoroSettings: Codable, Equatable {
             settings.soundName = PomodoroSettings().soundName
         }
         if goalRules.isEmpty { settings.goalRules = [.initial] }
+        for label in labels { settings.assignColor(to: label) } // labels from before colours existed
         if let label = currentLabel, !labels.contains(label) { settings.currentLabel = nil }
         return settings
     }

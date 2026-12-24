@@ -25,6 +25,8 @@ public final class TimerEngine {
     public init() {}
 
     public var currentPhase: Phase? { status == .idle ? nil : phases[index] }
+    /// When the current phase began, or nil when idle.
+    public var currentPhaseStart: Date? { status == .idle ? nil : phaseStartedAt }
     public var totalCycles: Int { phases.last?.cycle ?? 0 }
 
     public func start(settings: PomodoroSettings, now: Date) {
