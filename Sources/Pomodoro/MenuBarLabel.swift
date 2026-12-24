@@ -5,12 +5,12 @@ struct MenuBarLabel: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        let tomato = Image(nsImage: TomatoImage.image(for: state)).renderingMode(.original)
-        if model.status == .idle {
-            tomato
-        } else {
-            Text("\(tomato) \(TimeFormat.clock(model.remaining))")
-                .monospacedDigit()
+        // Side by side, not "\(image) \(clock)" in one Text: the menu bar drops a custom image inside text.
+        HStack {
+            Image(nsImage: TomatoImage.image(for: state)).renderingMode(.original)
+            if model.status != .idle {
+                Text(TimeFormat.clock(model.remaining)).monospacedDigit()
+            }
         }
     }
 
