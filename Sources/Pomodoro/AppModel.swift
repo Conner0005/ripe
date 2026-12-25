@@ -83,8 +83,9 @@ final class AppModel: ObservableObject {
         let isRunning = status == .running
         let title = isRunning ? (phase?.kind == .rest ? "Break" : "Focus") : "Paused"
         let sign = ShortcutSign(symbol: isRunning ? "play.fill" : "pause.fill", title: title, time: TimeFormat.clock(remaining))
-        Overlay.sign.show(sign.windowAppearance(settings.appearance), size: ShortcutSign.size,
-                          seconds: ShortcutSign.seconds, coversMenuBar: false)
+        Overlay.sign.show(size: ShortcutSign.size, seconds: ShortcutSign.seconds, coversMenuBar: false) { _ in
+            sign.windowAppearance(settings.appearance)
+        }
         AccessibilityNotification.Announcement(title).post()
     }
 
@@ -138,10 +139,11 @@ final class AppModel: ObservableObject {
             title = "Break time!"
             subtitle = "\(minutes) \(minutes == 1 ? "minute" : "minutes"), off you go"
         }
-        let view = PopView(title: title, subtitle: subtitle, started: Date(),
-                           isStill: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
-        Overlay.pop.show(view.windowAppearance(settings.appearance), size: PopView.size,
-                         seconds: PopFrame.duration, coversMenuBar: true)
+        // A little longer than the animation, which only starts once the window is on screen.
+        Overlay.pop.show(size: PopView.size, seconds: PopFrame.duration + 0.3, coversMenuBar: true) { icon in
+            PopView(title: title, subtitle: subtitle, icon: icon)
+                .windowAppearance(settings.appearance)
+        }
     }
 
     /// Tries double-tap ⌥ again, e.g. after the user allowed Input Monitoring.

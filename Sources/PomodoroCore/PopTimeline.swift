@@ -24,7 +24,8 @@ struct Keyframes {
     }
 }
 
-/// The break-time animation: a tomato drops from the menu bar, swells, bursts, and its leaf lands on the splat.
+/// The break-time animation: the menu bar tomato wiggles, falls out of the bar, bounces, swells and bursts,
+/// and its leaf lands on the splat.
 /// Everything on screen is worked out from the seconds since it started, so it can be tested and drawn at any moment.
 public struct PopFrame: Equatable {
     public struct Part: Equatable {
@@ -36,11 +37,11 @@ public struct PopFrame: Equatable {
         public var rotation = 0.0
     }
 
-    public static let duration = 5.0
-    public static let burst = 1.8
-    /// A moment with the splat, leaf and message all in place; shown still when Reduce Motion is on.
-    public static let still = 3.5
+    public static let duration = 6.4
+    public static let burst = 3.2
 
+    /// Where the tomato is between the menu bar icon (0) and its landing place (1).
+    public let fall: Double
     public let tomato: Part
     public let splat: Part
     public let leaf: Part
@@ -52,12 +53,12 @@ public struct PopFrame: Equatable {
 
     public init(at time: Double) {
         let hasBurst = time >= Self.burst
-        let fadeOut = Keyframes([(4.7, 1, .linear), (5, 0, .linear)]).value(at: time)
+        let fadeOut = Keyframes([(6.1, 1, .linear), (6.4, 0, .linear)]).value(at: time)
         let shown = hasBurst ? fadeOut : 0
 
+        fall = Self.fallen.value(at: time)
         tomato = Part(
             opacity: hasBurst ? 0 : 1,
-            y: Self.tomatoY.value(at: time),
             scaleX: Self.tomatoScaleX.value(at: time),
             scaleY: Self.tomatoScaleY.value(at: time),
             rotation: Self.tomatoRotation.value(at: time)
@@ -72,18 +73,28 @@ public struct PopFrame: Equatable {
         dropOpacity = hasBurst ? Self.dropFade.value(at: time) : 0
     }
 
-    private static let tomatoY = Keyframes([(0, -140, .accelerate), (0.5, 8, .linear), (0.7, 0, .linear)])
-    private static let tomatoScaleX = Keyframes([(0, 0.12, .accelerate), (0.5, 1.12, .linear), (0.7, 0.97, .linear), (0.9, 1, .linear),
-                                                 (1.1, 1.08, .linear), (1.3, 1.1, .linear), (1.5, 1.18, .linear), (1.65, 1.2, .linear), (1.8, 1.42, .linear)])
-    private static let tomatoScaleY = Keyframes([(0, 0.12, .accelerate), (0.5, 0.86, .linear), (0.7, 1.04, .linear), (0.9, 1, .linear),
-                                                 (1.1, 1.08, .linear), (1.3, 1.1, .linear), (1.5, 1.18, .linear), (1.65, 1.2, .linear), (1.8, 1.42, .linear)])
-    private static let tomatoRotation = Keyframes([(0.9, 0, .linear), (1.1, -4, .linear), (1.3, 4, .linear), (1.5, -5, .linear), (1.65, 5, .linear), (1.8, 0, .linear)])
-    private static let splatScale = Keyframes([(1.8, 0.7, .settle), (2, 1.16, .linear), (2.2, 1, .linear)])
-    private static let leafY = Keyframes([(1.8, 0, .settle), (2.15, -44, .accelerate), (2.5, 3, .linear), (2.65, 0, .linear)])
-    private static let leafRotation = Keyframes([(1.8, 0, .settle), (2.15, 24, .linear), (2.5, 0, .linear)])
-    private static let bubbleScale = Keyframes([(2.3, 0.5, .settle), (2.55, 1.06, .linear), (2.7, 1, .linear)])
-    private static let bubbleOpacity = Keyframes([(2.3, 0, .linear), (2.55, 1, .linear)])
-    private static let dropSpread = Keyframes([(1.8, 0, .settle), (2.3, 1, .linear)])
-    private static let dropFall = Keyframes([(4.1, 0, .accelerate), (4.6, 18, .linear)])
-    private static let dropFade = Keyframes([(4.1, 1, .linear), (4.6, 0, .linear)])
+    // Wiggle in the menu bar, fall like a dropped thing, then two smaller bounces.
+    private static let fallen = Keyframes([(0.55, 0, .accelerate), (1.15, 1, .linear), (1.25, 1, .settle), (1.49, 0.78, .accelerate),
+                                           (1.73, 1, .linear), (1.8, 1, .settle), (1.92, 0.93, .accelerate), (2.04, 1, .linear)])
+    /// The same size as the 18-point icon, against the 150-point tomato.
+    private static let iconScale = 0.12
+    private static let tomatoScaleX = Keyframes([(0, iconScale, .linear), (0.45, iconScale, .linear), (0.55, 0.13, .accelerate), (1.13, 0.9, .linear),
+                                                 (1.2, 1.24, .linear), (1.27, 0.98, .linear), (1.49, 0.94, .linear), (1.72, 0.98, .linear), (1.77, 1.12, .linear),
+                                                 (1.83, 0.99, .linear), (2.03, 1, .linear), (2.08, 1.04, .linear), (2.16, 1, .linear)] + swelling)
+    private static let tomatoScaleY = Keyframes([(0, iconScale, .linear), (0.45, iconScale, .linear), (0.55, 0.15, .accelerate), (1.13, 1.16, .linear),
+                                                 (1.2, 0.72, .linear), (1.27, 1.04, .linear), (1.49, 1.08, .linear), (1.72, 1.04, .linear), (1.77, 0.87, .linear),
+                                                 (1.83, 1.02, .linear), (2.03, 1, .linear), (2.08, 0.96, .linear), (2.16, 1, .linear)] + swelling)
+    private static let swelling: [(Double, Double, Keyframes.Ease)] = [
+        (2.35, 1, .linear), (2.55, 1.08, .linear), (2.75, 1.1, .linear), (2.95, 1.18, .linear), (3.08, 1.2, .linear), (3.2, 1.42, .linear),
+    ]
+    private static let tomatoRotation = Keyframes([(0, 0, .linear), (0.1, -16, .linear), (0.22, 16, .linear), (0.34, -12, .linear), (0.45, 0, .linear),
+                                                   (2.35, 0, .linear), (2.55, -4, .linear), (2.75, 4, .linear), (2.95, -5, .linear), (3.08, 5, .linear), (3.2, 0, .linear)])
+    private static let splatScale = Keyframes([(3.2, 0.7, .settle), (3.4, 1.16, .linear), (3.6, 1, .linear)])
+    private static let leafY = Keyframes([(3.2, 0, .settle), (3.55, -44, .accelerate), (3.9, 3, .linear), (4.05, 0, .linear)])
+    private static let leafRotation = Keyframes([(3.2, 0, .settle), (3.55, 24, .linear), (3.9, 0, .linear)])
+    private static let bubbleScale = Keyframes([(3.7, 0.5, .settle), (3.95, 1.06, .linear), (4.1, 1, .linear)])
+    private static let bubbleOpacity = Keyframes([(3.7, 0, .linear), (3.95, 1, .linear)])
+    private static let dropSpread = Keyframes([(3.2, 0, .settle), (3.7, 1, .linear)])
+    private static let dropFall = Keyframes([(5.5, 0, .accelerate), (6, 18, .linear)])
+    private static let dropFade = Keyframes([(5.5, 1, .linear), (6, 0, .linear)])
 }

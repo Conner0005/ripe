@@ -3,29 +3,32 @@ import SwiftUI
 
 /// Draws the break-time animation. Shapes are in a 120-point square, like the app's other tomato drawings.
 struct PopView: View {
-    static let size = CGSize(width: 440, height: 340)
+    static let size = CGSize(width: 440, height: 460)
 
     let title: String
     let subtitle: String
-    let started: Date
-    /// Reduce Motion: one still picture that fades in and out with the window.
-    let isStill: Bool
+    /// Centre of the menu bar icon in this view, where the tomato starts.
+    let icon: CGPoint
 
-    private let centre = CGPoint(x: 220, y: 147)
+    /// Set once the view is on screen, so the drop isn't partly over before anyone can see it.
+    @State private var started: Date?
+
+    private let centre = CGPoint(x: 220, y: 262)
     private let artScale: CGFloat = 150 / 120
 
     var body: some View {
-        TimelineView(.animation(paused: isStill)) { timeline in
-            let frame = PopFrame(at: isStill ? PopFrame.still : timeline.date.timeIntervalSince(started))
+        TimelineView(.animation) { timeline in
+            let frame = PopFrame(at: started.map { max(0, timeline.date.timeIntervalSince($0)) } ?? 0)
             ZStack {
                 Canvas { context, _ in draw(frame, in: context) }
                 bubble
                     .scaleEffect(CGFloat(frame.bubble.scaleX))
                     .opacity(frame.bubble.opacity)
-                    .position(x: centre.x, y: 278)
+                    .position(x: centre.x, y: centre.y + 131)
             }
         }
         .frame(width: Self.size.width, height: Self.size.height)
+        .onAppear { started = Date() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) \(subtitle)")
     }
@@ -42,6 +45,7 @@ struct PopView: View {
     }
 
     private func draw(_ frame: PopFrame, in context: GraphicsContext) {
+        drawShadow(frame, in: context)
         TomatoArt.splat(place(frame.splat, in: context))
         for drop in Self.drops where frame.dropOpacity > 0 {
             var layer = context
@@ -52,14 +56,31 @@ struct PopView: View {
             layer.fill(Path(ellipseIn: circle), with: .color(drop.isSeed ? TomatoArt.seed : TomatoArt.red))
         }
         TomatoArt.leaf(place(frame.leaf, in: context))
-        TomatoArt.tomato(place(frame.tomato, in: context))
+        TomatoArt.tomato(place(frame.tomato, in: context, at: tomatoCentre(frame)))
+    }
+
+    private func tomatoCentre(_ frame: PopFrame) -> CGPoint {
+        let fall = CGFloat(frame.fall)
+        // Squashing happens against the ground, so the bottom stays put and the top comes down.
+        let squash = fall * 48 * artScale * CGFloat(1 - min(frame.tomato.scaleY, 1))
+        return CGPoint(x: icon.x + (centre.x - icon.x) * fall, y: icon.y + (centre.y - icon.y) * fall + squash)
+    }
+
+    /// Darkens and spreads as the tomato gets close, which makes the fall and bounces read as depth.
+    private func drawShadow(_ frame: PopFrame, in context: GraphicsContext) {
+        guard frame.tomato.opacity > 0, frame.fall > 0 else { return }
+        let nearness = CGFloat(frame.fall * frame.fall)
+        let width = 110 * nearness * CGFloat(frame.tomato.scaleX)
+        let oval = CGRect(x: centre.x - width / 2, y: centre.y + 56, width: width, height: 13 * nearness)
+        context.fill(Path(ellipseIn: oval), with: .color(.black.opacity(0.22 * Double(nearness))))
     }
 
     /// A drawing context whose 120-point square is moved, turned and stretched as `part` says.
-    private func place(_ part: PopFrame.Part, in context: GraphicsContext) -> GraphicsContext {
+    private func place(_ part: PopFrame.Part, in context: GraphicsContext, at point: CGPoint? = nil) -> GraphicsContext {
+        let point = point ?? centre
         var layer = context
         layer.opacity = part.opacity
-        layer.translateBy(x: centre.x, y: centre.y + CGFloat(part.y))
+        layer.translateBy(x: point.x, y: point.y + CGFloat(part.y))
         layer.rotate(by: .degrees(part.rotation))
         layer.scaleBy(x: artScale * CGFloat(part.scaleX), y: artScale * CGFloat(part.scaleY))
         layer.translateBy(x: -60, y: -60)

@@ -13,8 +13,20 @@ final class PopTimelineTests: XCTestCase {
         XCTAssertEqual([after.tomato.opacity, after.splat.opacity, after.leaf.opacity, after.dropOpacity], [0, 1, 1, 1])
     }
 
-    func testStillFrameShowsEverythingInPlace() {
-        let frame = PopFrame(at: PopFrame.still)
+    func testTomatoStartsAsTheMenuBarIconAndLandsBeforeSwelling() {
+        for time in [0, 0.3, 0.55] {
+            XCTAssertEqual(PopFrame(at: time).fall, 0)
+            XCTAssertEqual(PopFrame(at: time).tomato.scaleX, 0.12, accuracy: 0.011)
+        }
+        XCTAssertEqual(PopFrame(at: 1.15).fall, 1)
+        XCTAssertLessThan(PopFrame(at: 1.49).fall, 0.8) // the first bounce
+        for squash in [1.2, 1.77] { XCTAssertEqual(PopFrame(at: squash).fall, 1) } // stays on the ground while squashed
+        XCTAssertEqual(PopFrame(at: 2.2).fall, 1)
+        XCTAssertEqual(PopFrame(at: 2.2).tomato, PopFrame.Part())
+    }
+
+    func testSplatLeafAndMessageSettleInPlace() {
+        let frame = PopFrame(at: 4.9)
         XCTAssertEqual(frame.splat, PopFrame.Part())
         XCTAssertEqual(frame.leaf, PopFrame.Part())
         XCTAssertEqual(frame.bubble, PopFrame.Part())
@@ -28,9 +40,10 @@ final class PopTimelineTests: XCTestCase {
 
     func testMovementHasNoJumps() {
         var last = PopFrame(at: 0)
-        for step in 1...600 {
+        for step in 1...Int(PopFrame.duration * 120) {
             let frame = PopFrame(at: Double(step) / 120)
-            XCTAssertLessThan(abs(frame.tomato.y - last.tomato.y), 6)
+            XCTAssertLessThan(abs(frame.fall - last.fall), 0.03)
+            XCTAssertLessThan(abs(frame.tomato.scaleY - last.tomato.scaleY), 0.06)
             XCTAssertLessThan(abs(frame.leaf.y - last.leaf.y), 3)
             XCTAssertLessThan(abs(frame.splat.scaleX - last.splat.scaleX), 0.05)
             XCTAssertLessThan(abs(frame.bubble.scaleX - last.bubble.scaleX), 0.05)
