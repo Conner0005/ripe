@@ -42,16 +42,36 @@ final class DayLogTests: XCTestCase {
     }
 
     func testAxisDefaultsToNineToSixAndStretches() {
-        XCTAssertEqual(HourAxis(blocks: []).ticks, [9, 12, 15, 18])
-        let wide = HourAxis(blocks: [block(7.5, 0.4), block(21.8, 0.4)])
+        XCTAssertEqual(HourAxis(blocks: [], hours: 9...18).ticks, [9, 12, 15, 18])
+        let wide = HourAxis(blocks: [block(7.5, 0.4), block(21.8, 0.4)], hours: 9...18)
         XCTAssertEqual([wide.start, wide.end], [7, 23])
         XCTAssertEqual(wide.ticks, [7, 11, 15, 19, 23])
-        let full = HourAxis(blocks: [block(0.2, 0.4), block(23.75, 0.5)])
+        let full = HourAxis(blocks: [block(0.2, 0.4), block(23.75, 0.5)], hours: 9...18)
         XCTAssertEqual(full.ticks, [0, 6, 12, 18, 24])
     }
 
+    func testAxisUsesTheWorkingHours() {
+        let night = HourAxis(blocks: [block(19, 0.5)], hours: 18...24)
+        XCTAssertEqual([night.start, night.end], [18, 24])
+        XCTAssertEqual(HourAxis(blocks: [block(7.2, 0.5)], hours: 10...16).ticks, [7, 10, 13, 16])
+    }
+
+    func testTicksStayFewAndLabelTheEndWhenTheyCan() {
+        func ticks(_ hours: ClosedRange<Int>) -> [Int] { HourAxis(blocks: [], hours: hours).ticks }
+        XCTAssertEqual(ticks(9...10), [9, 10])
+        XCTAssertEqual(ticks(8...18), [8, 13, 18])
+        XCTAssertEqual(ticks(9...17), [9, 11, 13, 15, 17])
+        XCTAssertEqual(ticks(9...20), [9, 12, 15, 18]) // 11 hours don't divide evenly
+        for start in 0..<24 {
+            for end in (start + 1)...24 {
+                let count = ticks(start...end).count
+                XCTAssertTrue((2...5).contains(count), "\(start)-\(end): \(count)")
+            }
+        }
+    }
+
     func testFractionIsClamped() {
-        let axis = HourAxis(blocks: [])
+        let axis = HourAxis(blocks: [], hours: 9...18)
         XCTAssertEqual(axis.fraction(9), 0)
         XCTAssertEqual(axis.fraction(13.5), 0.5)
         XCTAssertEqual(axis.fraction(3), 0)

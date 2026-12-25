@@ -1,12 +1,12 @@
 # Ripe
 
-A Pomodoro timer that lives in your Mac's menu bar. The tomato ripens from green to red as each focus session runs.
+A Pomodoro timer that lives in your Mac's menu bar. The tomato ripens from green to red as each focus session runs, pops when it's break time, and turns into a glass of juice that drains until the break is over.
 
 - Work / break / long-break cycles with sounds and notifications
 - Auto-pause when you step away; pauses when your Mac sleeps
-- Start/pause from any app with ⌃⌥⌘P, or (optional) by double-tapping ⌥ Option
+- Start/pause from any app with ⌃⌥⌘P, or (optional) by double-tapping ⌥ Option; a play or pause sign confirms it
 - Label and colour-code sessions to see how much time each kind of work gets; click a past session to change its label
-- Today's sessions on a timeline in the menu bar window
+- Today's sessions on a timeline of your working hours in the menu bar window, with pauses shown as gaps
 - Daily goal and streak, counted only on the weekdays you pick
 - Light or dark, following your Mac or set in Settings
 - Statistics: a log of each week showing when you focused each day, best focus hours, and which apps you focused in

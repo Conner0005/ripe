@@ -46,6 +46,12 @@ struct PopoverView: View {
             LabelPicker(settings: $model.settings, isAdding: $isAddingLabel)
             if !isAddingLabel {
                 Spacer(minLength: 8)
+                if let phase = model.phase, phase.kind == .rest, phase.duration > 0 {
+                    Image(nsImage: TomatoImage.image(for: .juice(Juice.step(progress: 1 - model.remaining / phase.duration))))
+                        .resizable()
+                        .frame(width: 20, height: 20)
+                        .accessibilityHidden(true)
+                }
                 Text(phaseText).font(.callout).foregroundStyle(Theme.muted)
             }
         }
@@ -83,7 +89,7 @@ struct PopoverView: View {
     private var timeline: some View {
         let blocks = model.week.last?.blocks ?? []
         let session = model.session
-        let axis = HourAxis(blocks: blocks + [session?.block].compactMap { $0 })
+        let axis = HourAxis(blocks: blocks + [session?.block].compactMap { $0 }, hours: model.settings.workingHours)
         return VStack(spacing: 5) {
             TimelineTrack(blocks: blocks, session: session, axis: axis, settings: model.settings,
                           records: model.records, setLabel: { model.setLabel($0, forRecord: $1) })

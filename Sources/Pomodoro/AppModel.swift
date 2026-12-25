@@ -1,3 +1,4 @@
+import Accessibility
 import AppKit
 import PomodoroCore
 import SwiftUI
@@ -34,10 +35,10 @@ final class AppModel: ObservableObject {
     private var pendingWork: PendingWork?
     private var appTally = AppTally()
     private lazy var hotKey = HotKey { [weak self] in
-        MainActor.assumeIsolated { self?.togglePause() }
+        MainActor.assumeIsolated { self?.togglePauseFromShortcut() }
     }
     private lazy var optionDoubleTap = OptionDoubleTap { [weak self] in
-        MainActor.assumeIsolated { self?.togglePause() }
+        MainActor.assumeIsolated { self?.togglePauseFromShortcut() }
     }
     private var askedForInputMonitoring = false
 
@@ -73,6 +74,20 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Shows a sign as well, because the menu bar window usually isn't open to confirm it.
+    private func togglePauseFromShortcut() {
+        togglePause()
+        // Not over the tomato (the session ended at that very moment) or the menu bar window, which shows it already.
+        let isMenuOpen = NSApp.windows.contains { $0.isVisible && String(describing: type(of: $0)).contains("MenuBarExtra") }
+        guard status != .idle, !Overlay.pop.isShowing, !isMenuOpen else { return }
+        let isRunning = status == .running
+        let title = isRunning ? (phase?.kind == .rest ? "Break" : "Focus") : "Paused"
+        let sign = ShortcutSign(symbol: isRunning ? "play.fill" : "pause.fill", title: title, time: TimeFormat.clock(remaining))
+        Overlay.sign.show(sign.windowAppearance(settings.appearance), size: ShortcutSign.size,
+                          seconds: ShortcutSign.seconds, coversMenuBar: false)
+        AccessibilityNotification.Announcement(title).post()
+    }
+
     func skip() {
         handle(engine.skip(now: Date()))
         sync()
@@ -97,8 +112,12 @@ final class AppModel: ObservableObject {
     var session: RunningSession? {
         guard let phase, phase.kind == .work, phase.duration > 0,
               let phaseStart, Calendar.current.isDateInToday(phaseStart) else { return nil }
-        return RunningSession(start: DayLog.hour(of: phaseStart), length: phase.duration / 3600,
-                              progress: 1 - remaining / phase.duration, label: settings.currentLabel)
+        let now = Date()
+        let start = DayLog.hour(of: phaseStart)
+        // If it carries on from now without another pause. While paused, this moves later as time passes.
+        let end = start + (now.timeIntervalSince(phaseStart) + remaining) / 3600
+        return RunningSession(start: start, end: min(end, 24),
+                              pieces: DayLog.pieces(of: engine.focusSpans(at: now)), label: settings.currentLabel)
     }
 
     /// Changes the label of a saved session; `record` is its position in `records`.
@@ -109,6 +128,20 @@ final class AppModel: ObservableObject {
             NSAlert(error: error).runModal()
         }
         refreshSummary()
+    }
+
+    /// Plays the break-time animation; `next` is nil after the last session.
+    func showPop(next: Phase?) {
+        var title = "All done!", subtitle = "That was your last session"
+        if let next {
+            let minutes = Int(next.duration / 60)
+            title = "Break time!"
+            subtitle = "\(minutes) \(minutes == 1 ? "minute" : "minutes"), off you go"
+        }
+        let view = PopView(title: title, subtitle: subtitle, started: Date(),
+                           isStill: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        Overlay.pop.show(view.windowAppearance(settings.appearance), size: PopView.size,
+                         seconds: PopFrame.duration, coversMenuBar: true)
     }
 
     /// Tries double-tap ⌥ again, e.g. after the user allowed Input Monitoring.
@@ -212,8 +245,7 @@ final class AppModel: ObservableObject {
             switch event {
             case .workLogged(let logged):
                 let apps = settings.appTrackingEnabled ? appTally.scaled(to: logged.seconds) : nil
-                let record = WorkRecord(start: logged.start, seconds: logged.seconds, completed: logged.completed,
-                                        apps: apps, label: settings.currentLabel)
+                let record = logged.with(apps: apps, label: settings.currentLabel)
                 appTally = AppTally()
                 sequenceWorkedSeconds += record.seconds
                 commitPendingWork()
@@ -225,6 +257,7 @@ final class AppModel: ObservableObject {
                     save(record)
                 }
             case .phaseCompleted(let phase, let next):
+                if phase.kind == .work, settings.popEnabled { showPop(next: next) }
                 // The last phase is announced by .finished instead.
                 if let next {
                     notifier.announce(

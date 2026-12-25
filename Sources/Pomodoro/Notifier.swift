@@ -16,7 +16,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
 
     func announce(_ message: PhaseMessage, settings: PomodoroSettings) {
         if settings.soundEnabled {
-            NSSound(named: NSSound.Name(settings.soundName))?.play()
+            AlertSound.play(settings.soundName)
         }
         guard settings.notificationsEnabled, let center else { return }
         let content = UNMutableNotificationContent()

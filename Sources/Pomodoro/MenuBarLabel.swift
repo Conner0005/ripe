@@ -19,8 +19,9 @@ struct MenuBarLabel: View {
         case .idle: return .idle
         case .paused: return .paused
         case .running:
-            guard let phase = model.phase, phase.kind == .work, phase.duration > 0 else { return .rest }
-            return .ripening(Ripeness.step(progress: 1 - model.remaining / phase.duration))
+            guard let phase = model.phase, phase.duration > 0 else { return .idle }
+            let progress = 1 - model.remaining / phase.duration
+            return phase.kind == .work ? .ripening(Ripeness.step(progress: progress)) : .juice(Juice.step(progress: progress))
         }
     }
 }

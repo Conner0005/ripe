@@ -100,7 +100,7 @@ struct StatsView: View {
     private var log: some View {
         let week = self.week
         let session = weeksBack == 0 ? model.session : nil
-        let axis = HourAxis(blocks: week.flatMap(\.blocks) + [session?.block].compactMap { $0 })
+        let axis = HourAxis(blocks: week.flatMap(\.blocks) + [session?.block].compactMap { $0 }, hours: model.settings.workingHours)
         let best = FocusInsights.bestHours(records: model.records)
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: columnGap) {

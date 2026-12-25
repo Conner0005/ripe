@@ -1,17 +1,19 @@
 import PomodoroCore
 import SwiftUI
 
-/// The focus session on the clock now, drawn at its full length and filling from left to right as it runs.
+/// The focus session on the clock now, drawn from its start to when it should finish.
 struct RunningSession: Equatable {
     let start: Double
-    let length: Double
-    let progress: Double
+    let end: Double
+    /// The focus done so far.
+    let pieces: [DayLog.Piece]
     let label: String?
 
-    var block: DayLog.Block { DayLog.Block(start: start, length: length, label: label, completed: false) }
+    var block: DayLog.Block { DayLog.Block(start: start, length: end - start, label: label, completed: false) }
 }
 
-/// A day's sessions along the clock, coloured by label. Sessions ended early are fainter.
+/// A day's sessions along the clock, coloured by label. Sessions ended early are fainter,
+/// and pauses show as faint gaps.
 /// Clicking a session changes its label.
 struct TimelineTrack: View {
     let blocks: [DayLog.Block]
@@ -25,11 +27,11 @@ struct TimelineTrack: View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
                 ForEach(blocks.indices, id: \.self) { index in
-                    saved(blocks[index], size: CGSize(width: width(of: blocks[index], in: geo.size.width), height: geo.size.height))
+                    saved(blocks[index], total: geo.size.width, height: geo.size.height)
                         .offset(x: axis.x(blocks[index].start, in: geo.size.width))
                 }
                 if let session {
-                    running(session, size: CGSize(width: width(of: session.block, in: geo.size.width), height: geo.size.height))
+                    running(session, total: geo.size.width, height: geo.size.height)
                         .offset(x: axis.x(session.start, in: geo.size.width))
                 }
             }
@@ -37,13 +39,13 @@ struct TimelineTrack: View {
     }
 
     @ViewBuilder
-    private func saved(_ block: DayLog.Block, size: CGSize) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 4)
-            .fill(Color(settings.color(for: block.label)))
+    private func saved(_ block: DayLog.Block, total: CGFloat, height: CGFloat) -> some View {
+        let shape = focus(block.pieces, label: block.label, from: block.start, total: total)
+            .frame(width: width(of: block, in: total), height: height, alignment: .leading)
+            .clipShape(RoundedRectangle(cornerRadius: 4))
             .opacity(block.completed ? 1 : 0.45)
-            .frame(width: size.width, height: size.height)
         if let index = block.record, records.indices.contains(index) {
-            let title = "\(records[index].start.formatted(date: .omitted, time: .shortened)) · \(TimeFormat.duration(records[index].seconds))"
+            let title = summary(of: records[index])
             Menu {
                 Section(title) {
                     Picker("Label", selection: Binding(get: { block.label }, set: { setLabel($0, index) })) {
@@ -69,22 +71,39 @@ struct TimelineTrack: View {
         }
     }
 
+    /// Solid where there was focus and faint where it was paused, starting from the hour `start`.
+    private func focus(_ pieces: [DayLog.Piece], label: String?, from start: Double, total: CGFloat) -> some View {
+        let color = Color(settings.color(for: label))
+        let left = axis.x(start, in: total)
+        return ZStack(alignment: .leading) {
+            color.opacity(0.25)
+            ForEach(pieces.indices, id: \.self) { index in
+                let from = axis.x(pieces[index].start, in: total)
+                color
+                    .frame(width: max(axis.x(pieces[index].end, in: total) - from, 1))
+                    .offset(x: from - left)
+            }
+        }
+    }
+
+    private func summary(of record: WorkRecord) -> String {
+        let time = record.start.formatted(date: .omitted, time: .shortened)
+        let paused = record.pausedSeconds >= 60 ? ", paused for \(TimeFormat.duration(record.pausedSeconds))" : ""
+        return "\(time) · \(TimeFormat.duration(record.seconds))\(paused)"
+    }
+
     /// A session can still have a label that has since been removed from the list.
     private func choices(including label: String?) -> [String] {
         guard let label, !settings.labels.contains(label) else { return settings.labels }
         return settings.labels + [label]
     }
 
-    private func running(_ session: RunningSession, size: CGSize) -> some View {
-        let color = Color(settings.color(for: session.label))
-        return ZStack(alignment: .leading) {
-            Theme.track // hides any earlier session that ends underneath
-            color.opacity(0.25)
-            color.frame(width: size.width * CGFloat(session.progress))
-        }
-        .frame(width: size.width, height: size.height)
-        .clipShape(RoundedRectangle(cornerRadius: 4))
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.ink, lineWidth: 2).padding(-3))
+    private func running(_ session: RunningSession, total: CGFloat, height: CGFloat) -> some View {
+        focus(session.pieces, label: session.label, from: session.start, total: total)
+            .frame(width: width(of: session.block, in: total), height: height, alignment: .leading)
+            .background(Theme.track) // hides any earlier session that ends underneath
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.ink, lineWidth: 2).padding(-3))
     }
 
     /// Leaves a small gap between back-to-back sessions, but keeps very short ones visible.

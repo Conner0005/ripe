@@ -31,9 +31,8 @@ public final class StatsStore {
     /// Changes the label of a saved session; nil removes it. If saving fails, nothing changes.
     public func setLabel(_ label: String?, at index: Int) throws {
         guard records.indices.contains(index) else { return }
-        let old = records[index]
         var updated = records
-        updated[index] = WorkRecord(start: old.start, seconds: old.seconds, completed: old.completed, apps: old.apps, label: label)
+        updated[index] = records[index].with(apps: records[index].apps, label: label)
         try write(updated)
         records = updated
     }

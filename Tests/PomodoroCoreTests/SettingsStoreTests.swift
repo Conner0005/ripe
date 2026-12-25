@@ -82,6 +82,46 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(store.load().appearance, .light)
     }
 
+    func testWorkingHoursDefaultToNineToSixAndRoundTrip() {
+        let store = SettingsStore(defaults: defaults)
+        defaults.set(Data(#"{"workMinutes":40}"#.utf8), forKey: SettingsStore.key)
+        var settings = store.load()
+        XCTAssertEqual(settings.workingHours, 9...18)
+        settings.setDayStart(7)
+        settings.setDayEnd(15)
+        store.save(settings)
+        XCTAssertEqual(store.load().workingHours, 7...15)
+    }
+
+    func testWorkingHoursAlwaysEndAfterTheyStart() {
+        var settings = PomodoroSettings()
+        settings.setDayStart(12)
+        XCTAssertEqual(settings.workingHours, 12...18)
+        settings.setDayStart(18) // past the end: the end moves along with it
+        XCTAssertEqual(settings.workingHours, 18...24)
+        settings.setDayEnd(3)
+        XCTAssertEqual(settings.workingHours, 18...19)
+        settings.setDayStart(23)
+        XCTAssertEqual(settings.workingHours, 23...24)
+    }
+
+    func testBrokenWorkingHoursFallBackToTheDefault() {
+        for json in [#"{"dayStart":18,"dayEnd":9}"#, #"{"dayStart":-4,"dayEnd":9}"#, #"{"dayStart":99,"dayEnd":100}"#] {
+            defaults.set(Data(json.utf8), forKey: SettingsStore.key)
+            XCTAssertEqual(SettingsStore(defaults: defaults).load().workingHours, 9...18, json)
+        }
+    }
+
+    func testPopIsOnByDefaultAndCanBeTurnedOff() {
+        let store = SettingsStore(defaults: defaults)
+        defaults.set(Data(#"{"workMinutes":40}"#.utf8), forKey: SettingsStore.key)
+        var settings = store.load()
+        XCTAssertTrue(settings.popEnabled)
+        settings.popEnabled = false
+        store.save(settings)
+        XCTAssertFalse(store.load().popEnabled)
+    }
+
     func testUnknownAppearanceKeepsOtherSettings() {
         defaults.set(Data(#"{"workMinutes":40,"appearance":"sepia"}"#.utf8), forKey: SettingsStore.key)
         let settings = SettingsStore(defaults: defaults).load()

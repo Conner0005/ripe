@@ -21,6 +21,8 @@ public final class TimerEngine {
     private var index = 0
     private var phaseStartedAt = Date.distantPast
     private var lastTick: Date?
+    /// Stretches of the current phase between pauses; the last has no end while running.
+    private var spans: [(start: Date, end: Date?)] = []
 
     public init() {}
 
@@ -34,6 +36,7 @@ public final class TimerEngine {
         index = 0
         remaining = phases[0].duration
         phaseStartedAt = now
+        spans = [(now, nil)]
         lastTick = now
         status = .running
     }
@@ -61,6 +64,7 @@ public final class TimerEngine {
         let events = tick(now: now)
         if status == .running {
             status = .paused(reason)
+            closeSpan(at: now)
             lastTick = nil
         }
         return events
@@ -70,6 +74,7 @@ public final class TimerEngine {
         guard case .paused = status else { return }
         status = .running
         lastTick = now
+        spans.append((now, nil))
     }
 
     /// Ends the current phase early. Partial work is logged; the next phase starts running.
@@ -89,12 +94,13 @@ public final class TimerEngine {
     public func stop(now: Date) -> [EngineEvent] {
         var events = tick(now: now)
         guard status != .idle else { return events }
-        if let record = partialWorkRecord() {
+        if let record = partialWorkRecord(endingAt: now) {
             events.append(.workLogged(record))
         }
         status = .idle
         remaining = 0
         lastTick = nil
+        spans = []
         return events
     }
 
@@ -102,12 +108,43 @@ public final class TimerEngine {
     public func rewind(seconds: TimeInterval) {
         guard let phase = currentPhase else { return }
         remaining = min(phase.duration, remaining + max(0, seconds))
+        // The time given back is the most recent, so it comes off the end.
+        var left = max(0, seconds)
+        while left > 0, let last = spans.last, let end = last.end {
+            let length = end.timeIntervalSince(last.start)
+            if length > left {
+                spans[spans.count - 1].end = end.addingTimeInterval(-left)
+                left = 0
+            } else {
+                spans.removeLast()
+                left -= length
+            }
+        }
     }
 
-    private func partialWorkRecord() -> WorkRecord? {
+    /// The current phase's stretches between pauses, up to `now`.
+    public func focusSpans(at now: Date) -> [FocusSpan] {
+        spans.compactMap { span in
+            let seconds = Int((span.end ?? now).timeIntervalSince(span.start).rounded())
+            return seconds >= 1 ? FocusSpan(start: span.start, seconds: seconds) : nil
+        }
+    }
+
+    private func closeSpan(at date: Date) {
+        guard let last = spans.last, last.end == nil else { return }
+        spans[spans.count - 1].end = max(date, last.start)
+    }
+
+    private func workRecord(seconds: Int, completed: Bool, endingAt date: Date) -> WorkRecord {
+        let spans = focusSpans(at: date)
+        let isUnbroken = spans.isEmpty || (spans.count == 1 && spans[0].start == phaseStartedAt)
+        return WorkRecord(start: phaseStartedAt, seconds: seconds, completed: completed, spans: isUnbroken ? nil : spans)
+    }
+
+    private func partialWorkRecord(endingAt date: Date) -> WorkRecord? {
         guard let phase = currentPhase, phase.kind == .work else { return nil }
         let worked = Int((phase.duration - remaining).rounded())
-        return worked >= 1 ? WorkRecord(start: phaseStartedAt, seconds: worked, completed: false) : nil
+        return worked >= 1 ? workRecord(seconds: worked, completed: false, endingAt: date) : nil
     }
 
     private func endCurrentPhase(at date: Date, completed: Bool) -> [EngineEvent] {
@@ -115,9 +152,9 @@ public final class TimerEngine {
         var events: [EngineEvent] = []
         if completed {
             if phase.kind == .work {
-                events.append(.workLogged(WorkRecord(start: phaseStartedAt, seconds: Int(phase.duration), completed: true)))
+                events.append(.workLogged(workRecord(seconds: Int(phase.duration), completed: true, endingAt: date)))
             }
-        } else if let record = partialWorkRecord() {
+        } else if let record = partialWorkRecord(endingAt: date) {
             events.append(.workLogged(record))
         }
         index += 1
@@ -128,10 +165,12 @@ public final class TimerEngine {
         if let next {
             remaining = next.duration
             phaseStartedAt = date
+            spans = [(date, nil)]
         } else {
             status = .idle
             remaining = 0
             lastTick = nil
+            spans = []
             events.append(.finished)
         }
         return events

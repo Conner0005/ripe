@@ -12,6 +12,8 @@ public struct PomodoroSettings: Codable, Equatable {
     public var soundEnabled = true
     public var soundName = "Glass"
     public var notificationsEnabled = true
+    /// The tomato that pops under the menu bar when a focus session ends.
+    public var popEnabled = true
     public var autoPauseEnabled = false
     public var idleThresholdSeconds = 60
     public var longBreakEnabled = false
@@ -24,6 +26,9 @@ public struct PomodoroSettings: Codable, Equatable {
     /// Apps the user unticked for the share card; empty means every top app is shown.
     public var shareHiddenApps: Set<String> = []
     public var appearance = AppearanceMode.system
+    /// Working hours, 0 to 24, that the timelines show. Change them with `setDayStart` and `setDayEnd`.
+    public private(set) var dayStart = 9
+    public private(set) var dayEnd = 18
     public var goalEnabled = true
     /// Oldest first; change it with `setGoal`.
     public private(set) var goalRules: [GoalRule] = [.initial]
@@ -59,6 +64,7 @@ public struct PomodoroSettings: Codable, Equatable {
         soundEnabled = try container.decodeIfPresent(Bool.self, forKey: .soundEnabled) ?? fallback.soundEnabled
         soundName = try container.decodeIfPresent(String.self, forKey: .soundName) ?? fallback.soundName
         notificationsEnabled = try container.decodeIfPresent(Bool.self, forKey: .notificationsEnabled) ?? fallback.notificationsEnabled
+        popEnabled = try container.decodeIfPresent(Bool.self, forKey: .popEnabled) ?? fallback.popEnabled
         autoPauseEnabled = try container.decodeIfPresent(Bool.self, forKey: .autoPauseEnabled) ?? fallback.autoPauseEnabled
         idleThresholdSeconds = try container.decodeIfPresent(Int.self, forKey: .idleThresholdSeconds) ?? fallback.idleThresholdSeconds
         longBreakEnabled = try container.decodeIfPresent(Bool.self, forKey: .longBreakEnabled) ?? fallback.longBreakEnabled
@@ -70,11 +76,27 @@ public struct PomodoroSettings: Codable, Equatable {
         shareHiddenApps = try container.decodeIfPresent(Set<String>.self, forKey: .shareHiddenApps) ?? fallback.shareHiddenApps
         // An unknown mode, e.g. from a newer version, must not throw away every other setting.
         appearance = (try? container.decodeIfPresent(AppearanceMode.self, forKey: .appearance)) ?? fallback.appearance
+        dayStart = try container.decodeIfPresent(Int.self, forKey: .dayStart) ?? fallback.dayStart
+        dayEnd = try container.decodeIfPresent(Int.self, forKey: .dayEnd) ?? fallback.dayEnd
         goalEnabled = try container.decodeIfPresent(Bool.self, forKey: .goalEnabled) ?? fallback.goalEnabled
         goalRules = try container.decodeIfPresent([GoalRule].self, forKey: .goalRules) ?? fallback.goalRules
         labels = try container.decodeIfPresent([String].self, forKey: .labels) ?? fallback.labels
         labelColors = try container.decodeIfPresent([String: Int].self, forKey: .labelColors) ?? fallback.labelColors
         currentLabel = try container.decodeIfPresent(String.self, forKey: .currentLabel)
+    }
+
+    public var workingHours: ClosedRange<Int> { dayStart...max(dayEnd, dayStart) }
+
+    /// Moving the start past the end moves the end too, keeping the same number of hours where the day allows.
+    public mutating func setDayStart(_ hour: Int) {
+        let length = dayEnd - dayStart
+        dayStart = Self.clamp(hour, to: 0...23)
+        if dayEnd <= dayStart { dayEnd = min(dayStart + length, 24) }
+    }
+
+    /// Always at least an hour after the start.
+    public mutating func setDayEnd(_ hour: Int) {
+        dayEnd = Self.clamp(hour, to: (dayStart + 1)...24)
     }
 
     public var goal: GoalRule { goalRules.last ?? .initial }
@@ -135,6 +157,10 @@ public struct PomodoroSettings: Codable, Equatable {
         settings.longBreakEvery = Self.clamp(longBreakEvery, to: Self.longBreakEveryRange)
         if !Self.soundNames.contains(soundName) {
             settings.soundName = PomodoroSettings().soundName
+        }
+        if !(0...23).contains(dayStart) || !((dayStart + 1)...24).contains(dayEnd) {
+            settings.dayStart = PomodoroSettings().dayStart
+            settings.dayEnd = PomodoroSettings().dayEnd
         }
         if goalRules.isEmpty { settings.goalRules = [.initial] }
         for label in labels { settings.assignColor(to: label) } // labels from before colours existed

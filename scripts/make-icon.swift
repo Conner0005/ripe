@@ -1,4 +1,4 @@
-// Draws the app icon (tomato-red tile, white progress ring, green leaf) and writes Resources/AppIcon.icns.
+// Draws the app icon (tomato-red tile, white progress ring, green leaf, small face) and writes Resources/AppIcon.icns.
 // Run: swift scripts/make-icon.swift
 import AppKit
 
@@ -41,6 +41,18 @@ func drawIcon(size: CGFloat) -> NSBitmapImageRep {
     ctx.strokePath()
     ctx.setStrokeColor(NSColor.white.cgColor)
     ctx.addArc(center: centre, radius: radius, startAngle: .pi / 2, endAngle: .pi / 2 - .pi * 1.5, clockwise: true)
+    ctx.strokePath()
+
+    // Face: bead eyes set wide apart and a tiny smile, matching the menu bar tomato.
+    let ink = NSColor(red: 0.20, green: 0.07, blue: 0.05, alpha: 1).cgColor
+    ctx.setFillColor(ink)
+    for x in [CGFloat(412), 612] {
+        ctx.fillEllipse(in: CGRect(x: x - 34, y: 492 - 34, width: 68, height: 68))
+    }
+    ctx.setStrokeColor(ink)
+    ctx.setLineWidth(27)
+    ctx.move(to: CGPoint(x: 470, y: 458))
+    ctx.addQuadCurve(to: CGPoint(x: 554, y: 458), control: CGPoint(x: 512, y: 400))
     ctx.strokePath()
 
     // Leaf: two green petals and a stem at the top of the ring, like a tomato's calyx.
