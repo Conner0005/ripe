@@ -23,13 +23,19 @@ struct DeskTomatoView: View {
     var body: some View {
         let frame = Self.frameSize(for: model.settings.deskTomatoSize)
         let centre = Self.centre(for: model.settings.deskTomatoSize, in: frame)
-        // Smooth during a pat or while nodding off, slow while asleep (only the z's move), and still the rest of the
-        // time, so it costs almost nothing to leave on screen.
+        // Redrawn only during a pat or while nodding off, so it costs almost nothing to leave on screen.
         let isMoving = mood.patStarted != nil || mood.drowse != nil
-        TimelineView(.animation(minimumInterval: isMoving ? nil : 0.05, paused: !isMoving && !isPaused)) { timeline in
+        TimelineView(.animation(paused: !isMoving)) { timeline in
             let pat = mood.patStarted.map { PatFrame(at: max(0, timeline.date.timeIntervalSince($0))) }
             let sleepiness = mood.sleepiness(at: timeline.date)
-            Canvas { context, _ in draw(pat, sleepiness: sleepiness, at: timeline.date, centre: centre, in: context) }
+            Canvas { context, _ in draw(pat, sleepiness: sleepiness, centre: centre, in: context) }
+                .overlay {
+                    if sleepiness > 0 {
+                        SnoreView(centre: centre, scale: size / 120)
+                            .id(size) // made again for a new size
+                            .opacity(sleepiness)
+                    }
+                }
         }
         .onChange(of: isPaused, initial: true) { mood.pausedChanged(isPaused) }
         .overlay {
@@ -53,7 +59,7 @@ struct DeskTomatoView: View {
         .accessibilityAction { click() }
     }
 
-    private func draw(_ pat: PatFrame?, sleepiness: Double, at time: Date, centre: CGPoint, in context: GraphicsContext) {
+    private func draw(_ pat: PatFrame?, sleepiness: Double, centre: CGPoint, in context: GraphicsContext) {
         let scale = size / 120
         let ground = CGPoint(x: centre.x, y: centre.y + 48 * scale)
         let width = CGFloat(pat?.scaleX ?? 1), height = CGFloat(pat?.scaleY ?? 1)
@@ -96,17 +102,6 @@ struct DeskTomatoView: View {
                 TomatoArt.heart(layer)
             }
         }
-        if sleepiness > 0 {
-            for z in Snore.zs(at: time.timeIntervalSinceReferenceDate) {
-                var layer = above
-                layer.opacity = sleepiness * z.opacity
-                layer.translateBy(x: 38 + 22 * CGFloat(z.rise) + 5 * CGFloat(z.sway), y: -36 - 50 * CGFloat(z.rise))
-                layer.scaleBy(x: CGFloat(z.scale), y: CGFloat(z.scale))
-                let letter = Text("z").font(.system(size: 22, weight: .heavy, design: .rounded))
-                layer.draw(letter.foregroundStyle(.black.opacity(0.35)), at: CGPoint(x: 0, y: 1.5)) // readable on a pale desktop too
-                layer.draw(letter.foregroundStyle(.white), at: .zero)
-            }
-        }
     }
 
     private func face(for pat: PatFrame?, sleepiness: Double) -> TomatoArt.Face {
@@ -142,4 +137,68 @@ struct DeskTomatoView: View {
         case .running: return model.phase?.kind == .rest ? "break" : "focus"
         }
     }
+}
+
+/// The z's floating up while it sleeps. macOS moves them by itself, so Ripe does no work however long it's paused;
+/// redrawing them 20 times a second took around 10% of a processor core.
+private struct SnoreView: NSViewRepresentable {
+    /// Centre of the tomato's drawing square, from the top left.
+    let centre: CGPoint
+    let scale: CGFloat
+
+    private final class FlippedView: NSView {
+        override var isFlipped: Bool { true } // y goes down, as in the tomato's drawing
+    }
+
+    func makeNSView(context: Context) -> NSView {
+        let view = FlippedView()
+        view.wantsLayer = true
+        let letter = Self.letter
+        for index in Snore.zs(at: 0).indices {
+            let steps = (0...72).map { Snore.zs(at: Snore.period * Double($0) / 72)[index] }
+            let float = CAAnimationGroup()
+            float.animations = [
+                keyframes("position", steps.map { NSValue(point: CGPoint(x: centre.x + scale * (38 + 22 * $0.rise + 5 * $0.sway),
+                                                                         y: centre.y - scale * (36 + 50 * $0.rise))) }),
+                keyframes("opacity", steps.map(\.opacity)),
+                keyframes("transform.scale", steps.map { $0.scale * scale }),
+            ]
+            float.duration = Snore.period
+            float.repeatCount = .infinity
+            float.isRemovedOnCompletion = false
+            float.preferredFrameRateRange = Self.frameRate
+            let z = CALayer()
+            z.bounds.size = letter.size
+            z.contents = letter.layerContents(forContentsScale: 3)
+            z.opacity = 0 // only seen while it floats
+            z.add(float, forKey: nil)
+            view.layer?.addSublayer(z)
+        }
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    /// Slow enough to save battery, fast enough for something that drifts.
+    private static let frameRate = CAFrameRateRange(minimum: 10, maximum: 20, preferred: 20)
+
+    private func keyframes(_ property: String, _ values: [Any]) -> CAKeyframeAnimation {
+        let animation = CAKeyframeAnimation(keyPath: property)
+        animation.values = values
+        animation.duration = Snore.period
+        animation.preferredFrameRateRange = Self.frameRate
+        return animation
+    }
+
+    /// White with a dark edge below, so it's readable on a pale desktop too.
+    private static let letter: NSImage = {
+        let plain = NSFont.systemFont(ofSize: 22, weight: .heavy)
+        let font = plain.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 22) } ?? plain
+        let size = ("z" as NSString).size(withAttributes: [.font: font])
+        return NSImage(size: NSSize(width: size.width, height: size.height + 1.5), flipped: false) { _ in
+            ("z" as NSString).draw(at: .zero, withAttributes: [.font: font, .foregroundColor: NSColor.black.withAlphaComponent(0.35)])
+            ("z" as NSString).draw(at: NSPoint(x: 0, y: 1.5), withAttributes: [.font: font, .foregroundColor: NSColor.white])
+            return true
+        }
+    }()
 }
