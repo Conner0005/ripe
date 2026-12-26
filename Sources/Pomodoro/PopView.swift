@@ -7,24 +7,57 @@ struct PopView: View {
 
     let title: String
     let subtitle: String
-    /// Centre of the menu bar icon in this view, where the tomato starts.
-    let icon: CGPoint
+    let start: Start
+
+    enum Start {
+        /// Falls from the menu bar icon, whose centre in this view is given.
+        case menuBar(icon: CGPoint)
+        /// Swells where the desk tomato is, at its size, with the message off to one side of it.
+        case onScreen(size: Double, bubble: CGSize)
+    }
+
+    static let centre = CGPoint(x: 220, y: 262)
+
+    /// How long it plays for.
+    var seconds: Double { PopFrame.duration - skipped }
 
     /// Set once the view is on screen, so the drop isn't partly over before anyone can see it.
     @State private var started: Date?
 
-    private let centre = CGPoint(x: 220, y: 262)
-    private let artScale: CGFloat = 150 / 120
+    private var centre: CGPoint { Self.centre }
+    private var artScale: CGFloat { unit * 150 / 120 }
+
+    /// 1 for the full-size pop; the droplets and shadow shrink with the tomato.
+    private var unit: CGFloat {
+        if case .onScreen(let size, _) = start { return CGFloat(size) / 150 }
+        return 1
+    }
+
+    /// The desk tomato is already on the ground, so its pop begins after the fall.
+    private var skipped: Double {
+        if case .onScreen = start { return PopFrame.landed }
+        return 0
+    }
+
+    private var icon: CGPoint {
+        if case .menuBar(let icon) = start { return icon }
+        return centre
+    }
+
+    private var bubbleCentre: CGPoint {
+        if case .onScreen(_, let offset) = start { return CGPoint(x: centre.x + offset.width, y: centre.y + offset.height) }
+        return CGPoint(x: centre.x, y: centre.y + 131)
+    }
 
     var body: some View {
         TimelineView(.animation) { timeline in
-            let frame = PopFrame(at: started.map { max(0, timeline.date.timeIntervalSince($0)) } ?? 0)
+            let frame = PopFrame(at: skipped + (started.map { max(0, timeline.date.timeIntervalSince($0)) } ?? 0))
             ZStack {
                 Canvas { context, _ in draw(frame, in: context) }
                 bubble
                     .scaleEffect(CGFloat(frame.bubble.scaleX))
                     .opacity(frame.bubble.opacity)
-                    .position(x: centre.x, y: centre.y + 131)
+                    .position(bubbleCentre)
             }
         }
         .frame(width: Self.size.width, height: Self.size.height)
@@ -50,9 +83,10 @@ struct PopView: View {
         for drop in Self.drops where frame.dropOpacity > 0 {
             var layer = context
             layer.opacity = frame.dropOpacity
-            let x = centre.x + drop.x * CGFloat(frame.dropSpread)
-            let y = centre.y + 3 + drop.y * CGFloat(frame.dropSpread) + CGFloat(frame.dropFall)
-            let circle = CGRect(x: x - drop.size / 2, y: y - drop.size / 2, width: drop.size, height: drop.size)
+            let x = centre.x + unit * drop.x * CGFloat(frame.dropSpread)
+            let y = centre.y + unit * (3 + drop.y * CGFloat(frame.dropSpread) + CGFloat(frame.dropFall))
+            let side = unit * drop.size
+            let circle = CGRect(x: x - side / 2, y: y - side / 2, width: side, height: side)
             layer.fill(Path(ellipseIn: circle), with: .color(drop.isSeed ? TomatoArt.seed : TomatoArt.red))
         }
         TomatoArt.leaf(place(frame.leaf, in: context))
@@ -70,8 +104,8 @@ struct PopView: View {
     private func drawShadow(_ frame: PopFrame, in context: GraphicsContext) {
         guard frame.tomato.opacity > 0, frame.fall > 0 else { return }
         let nearness = CGFloat(frame.fall * frame.fall)
-        let width = 110 * nearness * CGFloat(frame.tomato.scaleX)
-        let oval = CGRect(x: centre.x - width / 2, y: centre.y + 56, width: width, height: 13 * nearness)
+        let width = unit * 110 * nearness * CGFloat(frame.tomato.scaleX)
+        let oval = CGRect(x: centre.x - width / 2, y: centre.y + unit * 56, width: width, height: unit * 13 * nearness)
         context.fill(Path(ellipseIn: oval), with: .color(.black.opacity(0.22 * Double(nearness))))
     }
 
@@ -80,7 +114,7 @@ struct PopView: View {
         let point = point ?? centre
         var layer = context
         layer.opacity = part.opacity
-        layer.translateBy(x: point.x, y: point.y + CGFloat(part.y))
+        layer.translateBy(x: point.x, y: point.y + unit * CGFloat(part.y))
         layer.rotate(by: .degrees(part.rotation))
         layer.scaleBy(x: artScale * CGFloat(part.scaleX), y: artScale * CGFloat(part.scaleY))
         layer.translateBy(x: -60, y: -60)
@@ -105,12 +139,22 @@ struct PopView: View {
 /// The tomato character, drawn in a 120-point square.
 enum TomatoArt {
     static let red = Color(red: 0.90, green: 0.25, blue: 0.22)
+    private static let grey = RGB(red: 0.62, green: 0.62, blue: 0.64)
+    private static let darkGrey = RGB(red: 0.44, green: 0.44, blue: 0.46)
     static let seed = Color(red: 1, green: 0.88, blue: 0.54)
-    private static let green = Color(red: 0.25, green: 0.62, blue: 0.34)
-    private static let stem = Color(red: 0.18, green: 0.48, blue: 0.26)
+    private static let green = RGB(red: 0.25, green: 0.62, blue: 0.34)
+    private static let stem = RGB(red: 0.18, green: 0.48, blue: 0.26)
     private static let ink = Color(red: 0.20, green: 0.07, blue: 0.05)
 
-    static func tomato(_ context: GraphicsContext) {
+    enum Face {
+        case awake, blinking, winking
+        /// Eyes closing, from awake (0) to asleep (1); after a pat they start happily shut instead of open.
+        case dozing(Double, afterPat: Bool)
+        /// Happy eyes and pink cheeks; the mouth goes from a smile (0) to a round "o" (1).
+        case patted(mouthOpen: Double)
+    }
+
+    static func tomato(_ context: GraphicsContext, color: RGB = Ripeness.red, greyness: Double = 0, face: Face = .awake) {
         guard context.opacity > 0 else { return }
         var body = Path()
         body.move(to: p(60, 28))
@@ -118,16 +162,52 @@ enum TomatoArt {
         body.addCurve(to: p(60, 108), control1: p(106, 92), control2: p(86, 108))
         body.addCurve(to: p(14, 66), control1: p(34, 108), control2: p(14, 92))
         body.addCurve(to: p(60, 28), control1: p(14, 38), control2: p(36, 22))
-        context.fill(body, with: .color(red))
+        context.fill(body, with: .color(paint(color, grey, greyness)))
         var shine = Path()
         shine.move(to: p(27, 55))
         shine.addCurve(to: p(42, 38), control1: p(29, 46), control2: p(35, 40))
-        context.stroke(shine, with: .color(Color(red: 1, green: 0.62, blue: 0.57)), style: line(5))
-        leaf(context)
-        face(context, y: 70, isWinking: false)
+        context.stroke(shine, with: .color(.white.opacity(0.42)), style: line(5))
+        leaf(context, greyness: greyness)
+        draw(face, in: context, y: 70)
     }
 
-    static func leaf(_ context: GraphicsContext) {
+    /// A glass of juice with a slice on the rim; `level` is how full it is, from 0 to 1.
+    static func glass(_ context: GraphicsContext, level: Double, face: Face) {
+        var straw = Path()
+        straw.move(to: p(66, 60))
+        straw.addLine(to: p(80, 6))
+        straw.addLine(to: p(94, 6))
+        context.stroke(straw, with: .color(paint(green)), style: line(6))
+
+        var glass = Path()
+        glass.move(to: p(28, 26))
+        glass.addLine(to: p(92, 26))
+        glass.addLine(to: p(84, 104))
+        glass.addQuadCurve(to: p(75, 112), control: p(83, 112))
+        glass.addLine(to: p(45, 112))
+        glass.addQuadCurve(to: p(36, 104), control: p(37, 112))
+        glass.closeSubpath()
+        context.fill(glass, with: .color(.white.opacity(0.78)))
+        var inside = context
+        inside.clip(to: glass)
+        let top = 112 - 76 * CGFloat(level)
+        inside.fill(Path(CGRect(x: 20, y: top, width: 80, height: 90)), with: .color(red))
+        inside.fill(Path(CGRect(x: 20, y: top, width: 80, height: 5)), with: .color(Color(red: 1, green: 0.49, blue: 0.44)))
+        context.stroke(glass, with: .color(Color(red: 0.60, green: 0.33, blue: 0.28)), style: line(4))
+        draw(face, in: context, y: 74, spread: 15, eye: 5)
+    }
+
+    static func heart(_ context: GraphicsContext) {
+        var heart = Path()
+        heart.move(to: p(0, 4))
+        heart.addCurve(to: p(-1.5, -9), control1: p(-9, -3), control2: p(-6, -10))
+        heart.addCurve(to: p(0, -7), control1: p(-0.5, -8.8), control2: p(0, -7.6))
+        heart.addCurve(to: p(1.5, -9), control1: p(0, -7.6), control2: p(0.5, -8.8))
+        heart.addCurve(to: p(0, 4), control1: p(6, -10), control2: p(9, -3))
+        context.fill(heart, with: .color(Color(red: 1, green: 0.37, blue: 0.49)))
+    }
+
+    static func leaf(_ context: GraphicsContext, greyness: Double = 0) {
         guard context.opacity > 0 else { return }
         var leaves = Path()
         leaves.move(to: p(60, 32))
@@ -137,11 +217,11 @@ enum TomatoArt {
         leaves.addCurve(to: p(65, 36), control1: p(64, 50), control2: p(66, 44))
         leaves.addCurve(to: p(94, 28), control1: p(74, 40), control2: p(86, 38))
         leaves.addCurve(to: p(60, 32), control1: p(84, 20), control2: p(70, 20))
-        context.fill(leaves, with: .color(green))
+        context.fill(leaves, with: .color(paint(green, darkGrey, greyness)))
         var stalk = Path()
         stalk.move(to: p(60, 32))
         stalk.addCurve(to: p(68, 9), control1: p(59, 22), control2: p(61, 14))
-        context.stroke(stalk, with: .color(stem), style: line(6))
+        context.stroke(stalk, with: .color(paint(stem, darkGrey, greyness)), style: line(6))
     }
 
     static func splat(_ context: GraphicsContext) {
@@ -160,24 +240,66 @@ enum TomatoArt {
         for spot in [p(34, 84), p(88, 56), p(80, 90), p(32, 54)] {
             context.fill(oval(spot.x, spot.y, 3, 2), with: .color(seed))
         }
-        face(context, y: 66, isWinking: true)
+        draw(.winking, in: context, y: 66)
     }
 
-    /// The same simple face as the menu bar icon: bead eyes set wide apart and a tiny smile.
-    private static func face(_ context: GraphicsContext, y: CGFloat, isWinking: Bool) {
-        context.fill(oval(40, y, 6, 6), with: .color(ink))
-        if isWinking {
-            var wink = Path()
-            wink.move(to: p(74, y + 2))
-            wink.addQuadCurve(to: p(86, y + 2), control: p(80, y - 6))
-            context.stroke(wink, with: .color(ink), style: line(4.5))
-        } else {
-            context.fill(oval(80, y, 6, 6), with: .color(ink))
+    /// The same simple face as the menu bar icon: eyes set wide apart and a tiny mouth.
+    private static func draw(_ face: Face, in context: GraphicsContext, y: CGFloat, spread: CGFloat = 20, eye r: CGFloat = 6) {
+        let left = 60 - spread, right = 60 + spread
+        /// A line that bows down by `depth`, or up if it's negative.
+        func bow(_ x: CGFloat, _ y: CGFloat, width: CGFloat, depth: CGFloat) {
+            var path = Path()
+            path.move(to: p(x - width / 2, y))
+            path.addQuadCurve(to: p(x + width / 2, y), control: p(x, y + depth))
+            context.stroke(path, with: .color(ink), style: line(4.5))
         }
-        var smile = Path()
-        smile.move(to: p(52, y + 6))
-        smile.addQuadCurve(to: p(68, y + 6), control: p(60, y + 17))
-        context.stroke(smile, with: .color(ink), style: line(4.5))
+        func bead(_ x: CGFloat) { context.fill(oval(x, y, r, r), with: .color(ink)) }
+        func cheeks(_ strength: Double) {
+            for x in [left - 5, right + 5] {
+                context.fill(oval(x, y + 11, 6, 3.6), with: .color(Color(red: 1, green: 0.37, blue: 0.43).opacity(0.55 * strength)))
+            }
+        }
+        func smile() { bow(60, y + 6, width: 16, depth: 11) }
+
+        switch face {
+        case .awake:
+            bead(left)
+            bead(right)
+            smile()
+        case .blinking:
+            bow(left, y + 1, width: r * 2, depth: 1)
+            bow(right, y + 1, width: r * 2, depth: 1)
+            smile()
+        case .winking:
+            bead(left)
+            bow(right, y + 2, width: r * 2, depth: -8)
+            smile()
+        case .dozing(let amount, let afterPat):
+            let t = CGFloat(amount)
+            if afterPat {
+                cheeks(1 - amount)
+                for x in [left, right] { bow(x, y + 2 * (1 - t), width: r * 2, depth: -9 + 16 * t) }
+            } else if t < 0.5 {
+                for x in [left, right] { context.fill(oval(x, y, r, max(r * (1 - 1.7 * t), 1)), with: .color(ink)) } // lids coming down
+            } else {
+                for x in [left, right] { bow(x, y, width: r * 2, depth: 7 * (2 * t - 1)) }
+            }
+            bow(60, y + 6 + t, width: 16 - 7 * t, depth: 11 - 5 * t)
+        case .patted(let mouthOpen):
+            cheeks(1)
+            for x in [left, right] { bow(x, y + 2, width: r * 2, depth: -9) }
+            let open = CGFloat(mouthOpen)
+            if open > 0.1 {
+                context.fill(oval(60, y + 10, 3 + 2.5 * open, 2.5 + 4.5 * open), with: .color(ink))
+            } else {
+                smile()
+            }
+        }
+    }
+
+    private static func paint(_ colour: RGB, _ other: RGB = grey, _ amount: Double = 0) -> Color {
+        let rgb = colour.mixed(with: other, by: amount)
+        return Color(red: rgb.red, green: rgb.green, blue: rgb.blue)
     }
 
     private static func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }

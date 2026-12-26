@@ -112,6 +112,20 @@ final class SettingsStoreTests: XCTestCase {
         }
     }
 
+    func testDeskTomatoIsOnByDefaultAndRoundTrips() {
+        let store = SettingsStore(defaults: defaults)
+        defaults.set(Data(#"{"workMinutes":40,"deskTomatoSize":"gigantic"}"#.utf8), forKey: SettingsStore.key)
+        var settings = store.load()
+        XCTAssertTrue(settings.deskTomatoEnabled)
+        XCTAssertEqual(settings.deskTomatoSize, .medium)
+        XCTAssertEqual(settings.workMinutes, 40)
+        settings.deskTomatoEnabled = false
+        settings.deskTomatoSize = .large
+        store.save(settings)
+        XCTAssertFalse(store.load().deskTomatoEnabled)
+        XCTAssertEqual(store.load().deskTomatoSize, .large)
+    }
+
     func testPopIsOnByDefaultAndCanBeTurnedOff() {
         let store = SettingsStore(defaults: defaults)
         defaults.set(Data(#"{"workMinutes":40}"#.utf8), forKey: SettingsStore.key)

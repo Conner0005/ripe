@@ -3,11 +3,11 @@ import PomodoroCore
 import SwiftUI
 
 /// Stays exactly where it's put; macOS may otherwise move a window down so it doesn't cover the menu bar.
-private final class FreePanel: NSPanel {
+final class FreePanel: NSPanel {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
-/// Briefly shows a view under Ripe's menu bar icon. The window lets clicks through and never takes the keyboard,
+/// Briefly shows a view, usually under Ripe's menu bar icon. The window lets clicks through and never takes the keyboard,
 /// so it can't interrupt whatever the user is doing.
 @MainActor
 final class Overlay {
@@ -23,8 +23,13 @@ final class Overlay {
     /// `coversMenuBar` starts the view at the top of the screen, over the icon, instead of just below the menu bar.
     /// `view` is given the centre of the icon, measured from the view's top-left corner.
     func show<Content: View>(size: CGSize, seconds: Double, coversMenuBar: Bool, view: (CGPoint) -> Content) {
+        guard let (origin, icon) = Self.place(size, coversMenuBar: coversMenuBar) else { return hide() }
+        show(size: size, seconds: seconds, origin: origin) { view(icon) }
+    }
+
+    /// Shows a view with its bottom-left corner at `origin` on screen.
+    func show<Content: View>(size: CGSize, seconds: Double, origin: NSPoint, view: () -> Content) {
         hide()
-        guard let (origin, icon) = Self.place(size, coversMenuBar: coversMenuBar) else { return }
         let panel = FreePanel(contentRect: NSRect(origin: origin, size: size),
                               styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
@@ -35,7 +40,7 @@ final class Overlay {
         panel.hidesOnDeactivate = false
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        panel.contentView = NSHostingView(rootView: view(icon).frame(width: size.width, height: size.height))
+        panel.contentView = NSHostingView(rootView: view().frame(width: size.width, height: size.height))
         panel.orderFrontRegardless()
         self.panel = panel
         Task {

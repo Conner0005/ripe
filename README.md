@@ -5,6 +5,7 @@ A Pomodoro timer that lives in your Mac's menu bar. The tomato ripens from green
 - Work / break / long-break cycles with sounds and notifications
 - Auto-pause when you step away; pauses when your Mac sleeps
 - Start/pause from any app with ⌃⌥⌘P, or (optional) by double-tapping ⌥ Option; a play or pause sign confirms it
+- A tomato that sits on your screen and ripens with the timer; click to pat it and start or pause
 - Label and colour-code sessions to see how much time each kind of work gets; click a past session to change its label
 - Today's sessions on a timeline of your working hours in the menu bar window, with pauses shown as gaps
 - Daily goal and streak, counted only on the weekdays you pick

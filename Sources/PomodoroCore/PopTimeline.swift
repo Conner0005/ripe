@@ -39,6 +39,8 @@ public struct PopFrame: Equatable {
 
     public static let duration = 6.4
     public static let burst = 3.2
+    /// It has stopped bouncing and is about to swell.
+    public static let landed = 2.2
 
     /// Where the tomato is between the menu bar icon (0) and its landing place (1).
     public let fall: Double

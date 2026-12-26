@@ -17,6 +17,15 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                Picker("Tomato on screen", selection: $model.settings.deskTomatoSize) {
+                    ForEach(DeskTomatoSize.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                if !model.settings.deskTomatoEnabled {
+                    Text("It's hidden at the moment. Show it from the menu bar window.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             Section("Timer") {
                 NumberRow(title: "Work", unit: "min", value: $model.settings.workMinutes, range: PomodoroSettings.workRange)

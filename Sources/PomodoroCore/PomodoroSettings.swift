@@ -5,6 +5,19 @@ public enum AppearanceMode: String, Codable, CaseIterable {
     case system, light, dark
 }
 
+public enum DeskTomatoSize: String, Codable, CaseIterable {
+    case small, medium, large
+
+    /// Side of the square it's drawn in.
+    public var points: Double {
+        switch self {
+        case .small: 80
+        case .medium: 112
+        case .large: 156
+        }
+    }
+}
+
 public struct PomodoroSettings: Codable, Equatable {
     public var workMinutes = 25
     public var breakMinutes = 5
@@ -26,6 +39,9 @@ public struct PomodoroSettings: Codable, Equatable {
     /// Apps the user unticked for the share card; empty means every top app is shown.
     public var shareHiddenApps: Set<String> = []
     public var appearance = AppearanceMode.system
+    /// The tomato that sits on screen; switched in the menu bar window.
+    public var deskTomatoEnabled = true
+    public var deskTomatoSize = DeskTomatoSize.medium
     /// Working hours, 0 to 24, that the timelines show. Change them with `setDayStart` and `setDayEnd`.
     public private(set) var dayStart = 9
     public private(set) var dayEnd = 18
@@ -75,6 +91,8 @@ public struct PomodoroSettings: Codable, Equatable {
         appTrackingEnabled = try container.decodeIfPresent(Bool.self, forKey: .appTrackingEnabled) ?? fallback.appTrackingEnabled
         shareHiddenApps = try container.decodeIfPresent(Set<String>.self, forKey: .shareHiddenApps) ?? fallback.shareHiddenApps
         // An unknown mode, e.g. from a newer version, must not throw away every other setting.
+        deskTomatoEnabled = try container.decodeIfPresent(Bool.self, forKey: .deskTomatoEnabled) ?? fallback.deskTomatoEnabled
+        deskTomatoSize = (try? container.decodeIfPresent(DeskTomatoSize.self, forKey: .deskTomatoSize)) ?? fallback.deskTomatoSize
         appearance = (try? container.decodeIfPresent(AppearanceMode.self, forKey: .appearance)) ?? fallback.appearance
         dayStart = try container.decodeIfPresent(Int.self, forKey: .dayStart) ?? fallback.dayStart
         dayEnd = try container.decodeIfPresent(Int.self, forKey: .dayEnd) ?? fallback.dayEnd

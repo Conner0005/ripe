@@ -10,6 +10,9 @@ final class AppModel: ObservableObject {
             settingsStore.save(settings)
             applyShortcuts()
             if settings.goalRules != oldValue.goalRules { refreshSummary() }
+            if settings.deskTomatoEnabled != oldValue.deskTomatoEnabled || settings.deskTomatoSize != oldValue.deskTomatoSize {
+                deskTomato.update()
+            }
         }
     }
     @Published private(set) var status: EngineStatus = .idle
@@ -31,6 +34,7 @@ final class AppModel: ObservableObject {
     private var ticker: Timer?
     private var activity: NSObjectProtocol?
     private var sleepObserver: NSObjectProtocol?
+    private var dayObservers: [NSObjectProtocol] = []
     private var sequenceWorkedSeconds = 0
     private var pendingWork: PendingWork?
     private var appTally = AppTally()
@@ -41,6 +45,7 @@ final class AppModel: ObservableObject {
         MainActor.assumeIsolated { self?.togglePauseFromShortcut() }
     }
     private var askedForInputMonitoring = false
+    private lazy var deskTomato = DeskTomato(model: self)
 
     init() {
         let settingsStore = SettingsStore()
@@ -60,8 +65,12 @@ final class AppModel: ObservableObject {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.pause(reason: .sleep) }
         }
+        watchForNewDay()
         notifier.requestAuthorization()
         applyShortcuts()
+        DispatchQueue.main.async { [weak self] in // once the app has finished starting
+            MainActor.assumeIsolated { self?.deskTomato.update() }
+        }
     }
 
     func togglePause() {
@@ -99,6 +108,26 @@ final class AppModel: ObservableObject {
         commitPendingWork()
         stopTicker()
         sync()
+    }
+
+    /// "Today" has to roll over by itself, even if Ripe is left idle for days. Midnight is announced by the system;
+    /// waking, clock changes and opening a window are checked too, in case the Mac was asleep or travelling.
+    private func watchForNewDay() {
+        let refresh: @Sendable (Notification) -> Void = { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshIfDayChanged() }
+        }
+        let names: [Notification.Name] = [.NSCalendarDayChanged, .NSSystemClockDidChange, .NSSystemTimeZoneDidChange,
+                                          NSWindow.didBecomeKeyNotification]
+        dayObservers = names.map {
+            NotificationCenter.default.addObserver(forName: $0, object: nil, queue: .main, using: refresh)
+        }
+        dayObservers.append(NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: refresh
+        ))
+    }
+
+    private func refreshIfDayChanged() {
+        if week.last?.isToday(now: Date()) != true { refreshSummary() }
     }
 
     func refreshSummary() {
@@ -139,9 +168,10 @@ final class AppModel: ObservableObject {
             title = "Break time!"
             subtitle = "\(minutes) \(minutes == 1 ? "minute" : "minutes"), off you go"
         }
+        if deskTomato.pop(title: title, subtitle: subtitle) { return }
         // A little longer than the animation, which only starts once the window is on screen.
         Overlay.pop.show(size: PopView.size, seconds: PopFrame.duration + 0.3, coversMenuBar: true) { icon in
-            PopView(title: title, subtitle: subtitle, icon: icon)
+            PopView(title: title, subtitle: subtitle, start: .menuBar(icon: icon))
                 .windowAppearance(settings.appearance)
         }
     }

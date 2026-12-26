@@ -21,8 +21,8 @@ final class PopTimelineTests: XCTestCase {
         XCTAssertEqual(PopFrame(at: 1.15).fall, 1)
         XCTAssertLessThan(PopFrame(at: 1.49).fall, 0.8) // the first bounce
         for squash in [1.2, 1.77] { XCTAssertEqual(PopFrame(at: squash).fall, 1) } // stays on the ground while squashed
-        XCTAssertEqual(PopFrame(at: 2.2).fall, 1)
-        XCTAssertEqual(PopFrame(at: 2.2).tomato, PopFrame.Part())
+        XCTAssertEqual(PopFrame(at: PopFrame.landed).fall, 1)
+        XCTAssertEqual(PopFrame(at: PopFrame.landed).tomato, PopFrame.Part())
     }
 
     func testSplatLeafAndMessageSettleInPlace() {

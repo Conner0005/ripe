@@ -20,6 +20,7 @@ struct PopoverView: View {
                 }
                 timeline
                 todayLine
+                deskTomatoSwitch
             }
             .padding(16)
             Rectangle().fill(Theme.line).frame(height: 1)
@@ -111,6 +112,20 @@ struct PopoverView: View {
             }
         }
         .monospacedDigit()
+    }
+
+    private var deskTomatoSwitch: some View {
+        Toggle(isOn: $model.settings.deskTomatoEnabled) {
+            HStack(spacing: 7) {
+                Image(nsImage: TomatoImage.image(for: .idle))
+                Text("Tomato on screen")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .toggleStyle(.switch)
+        .controlSize(.mini)
+        .tint(TomatoArt.red)
+        .help("Click it to start or pause, drag it to move, right-click for its size")
     }
 
     private var footer: some View {

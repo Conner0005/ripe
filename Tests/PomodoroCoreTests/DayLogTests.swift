@@ -32,6 +32,16 @@ final class DayLogTests: XCTestCase {
         ])
     }
 
+    func testKnowsWhenTheDayHasChanged() {
+        let today = DayLog.week(records: [], now: date(12, 23, 59), calendar: calendar())[6]
+        XCTAssertTrue(today.isToday(now: date(12, 0), calendar: calendar()))
+        XCTAssertTrue(today.isToday(now: date(12, 23, 59), calendar: calendar()))
+        XCTAssertFalse(today.isToday(now: date(13, 0), calendar: calendar()))
+        XCTAssertFalse(today.isToday(now: date(15, 12), calendar: calendar()))
+        // Same moment, but the Mac has moved to a place where it's already tomorrow.
+        XCTAssertFalse(today.isToday(now: date(12, 23, 59), calendar: calendar("Asia/Seoul")))
+    }
+
     func testClockTimeHoldsWhenTheClocksChange() {
         // UK clocks go back at 2am on 25 October 2026.
         XCTAssertEqual(DayLog.hour(of: date(25, 10, 30, zone: "Europe/London"), calendar: calendar("Europe/London")), 10.5)

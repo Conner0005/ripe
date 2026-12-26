@@ -57,6 +57,11 @@ public struct DayLog: Equatable, Identifiable {
     public let blocks: [Block]
     public var id: Date { day }
 
+    /// Whether `now` is still the day this log is for.
+    public func isToday(now: Date, calendar: Calendar = .current) -> Bool {
+        day == calendar.startOfDay(for: now)
+    }
+
     /// The 7 days ending on `now`, oldest first.
     public static func week(records: [WorkRecord], now: Date, calendar: Calendar = .current) -> [DayLog] {
         let today = calendar.startOfDay(for: now)
