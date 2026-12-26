@@ -40,7 +40,7 @@ struct StickerView: View {
     var body: some View {
         VStack(spacing: 36) {
             HStack(spacing: 16) {
-                Image(nsImage: TomatoImage.image(for: .idle)).resizable().frame(width: 64, height: 64)
+                TomatoView().frame(width: 64, height: 64)
                 Text("Ripe").font(.system(size: 60, weight: .bold, design: .rounded))
             }
             VStack(spacing: 0) {

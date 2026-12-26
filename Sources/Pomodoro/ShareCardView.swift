@@ -13,7 +13,7 @@ struct ShareCardView: View {
     var body: some View {
         VStack(spacing: compact ? 48 : 70) {
             HStack(spacing: 24) {
-                Image(nsImage: TomatoImage.image(for: .idle)).resizable().frame(width: 96, height: 96)
+                TomatoView().frame(width: 96, height: 96)
                 Text("Ripe").font(.system(size: 88, weight: .bold, design: .rounded))
             }
             ZStack {

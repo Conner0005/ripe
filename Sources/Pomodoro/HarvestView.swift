@@ -16,8 +16,7 @@ struct HarvestBasketView: View {
         ZStack {
             ForEach(pile.slots.indices, id: \.self) { index in
                 let slot = pile.slots[index]
-                Image(nsImage: TomatoImage.image(for: .idle))
-                    .resizable()
+                TomatoView()
                     .frame(width: diameter, height: diameter)
                     .position(x: width / 2 + (CGFloat(slot.x) - CGFloat(pile.columns) / 2) * diameter,
                               y: base - CGFloat(slot.y) * diameter)
@@ -77,7 +76,7 @@ struct HarvestCardView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 24) {
-                Image(nsImage: TomatoImage.image(for: .idle)).resizable().frame(width: 96, height: 96)
+                TomatoView().frame(width: 96, height: 96)
                 Text("Ripe").font(.system(size: 88, weight: .bold, design: .rounded))
             }
             Text("This week's harvest")
