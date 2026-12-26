@@ -2,30 +2,53 @@ import XCTest
 @testable import PomodoroCore
 
 final class HarvestPileTests: XCTestCase {
-    func testOneSlotPerSession() {
-        for count in 0...200 { XCTAssertEqual(HarvestPile(count: count).slots.count, count) }
+    private func pile(_ count: Int) -> HarvestPile {
+        HarvestPile(count: count, width: 1080, height: 1100, largest: 210)
     }
 
-    func testSmallCountsShareAFixedScale() {
-        XCTAssertEqual(HarvestPile(count: 0).columns, 5)
-        XCTAssertEqual(HarvestPile(count: 15).columns, 5)
-        XCTAssertEqual(HarvestPile(count: 16).columns, 6)
+    private static let piles = (1...45).map { ($0, HarvestPile(count: $0, width: 1080, height: 1100, largest: 210).tomatoes) }
+
+    func testOneTomatoPerSession() {
+        for count in [0, 1, 2, 3, 10, 36, 75, 150] { XCTAssertEqual(pile(count).tomatoes.count, count) }
     }
 
-    func testOneTomatoIsCentred() {
-        XCTAssertEqual(HarvestPile(count: 1).slots, [HarvestPile.Slot(x: 2.5, y: 0.5)])
+    func testTheSameCountAlwaysLandsTheSameWay() {
+        XCTAssertEqual(pile(36), pile(36))
     }
 
-    func testTomatoesStayInsideAndNeverOverlap() {
-        for count in 1...120 {
-            let pile = HarvestPile(count: count)
-            for (index, a) in pile.slots.enumerated() {
-                XCTAssertGreaterThanOrEqual(a.x, 0.5)
-                XCTAssertLessThanOrEqual(a.x, Double(pile.columns) - 0.5)
-                for b in pile.slots.dropFirst(index + 1) {
-                    XCTAssertGreaterThan(hypot(a.x - b.x, a.y - b.y), 0.999, "count \(count)")
+    func testOneTomatoStandsUprightInTheMiddle() {
+        let tomato = pile(1).tomatoes[0]
+        XCTAssertEqual(tomato.x, 540)
+        XCTAssertEqual(tomato.y, tomato.radius)
+        XCTAssertEqual(tomato.tilt, 0)
+    }
+
+    func testTomatoesStayInTheBoxAndNeverOverlap() {
+        for (count, tomatoes) in Self.piles {
+            for (index, a) in tomatoes.enumerated() {
+                XCTAssertGreaterThanOrEqual(a.x - a.radius, -0.1, "count \(count)")
+                XCTAssertLessThanOrEqual(a.x + a.radius, 1080.1, "count \(count)")
+                XCTAssertGreaterThanOrEqual(a.y - a.radius, -0.1, "count \(count)")
+                XCTAssertLessThanOrEqual(a.y + a.radius, 1100, "count \(count)")
+                for b in tomatoes.dropFirst(index + 1) {
+                    XCTAssertGreaterThan(hypot(a.x - b.x, a.y - b.y), a.radius + b.radius - 0.1, "count \(count)")
                 }
             }
         }
+    }
+
+    func testNoTomatoFloats() {
+        for (count, tomatoes) in Self.piles {
+            for a in tomatoes {
+                let isOnFloor = a.y - a.radius < 0.1
+                let isOnAnother = tomatoes.contains { $0.y < a.y && hypot(a.x - $0.x, a.y - $0.y) < a.radius + $0.radius + 0.1 }
+                XCTAssertTrue(isOnFloor || isOnAnother, "count \(count)")
+            }
+        }
+    }
+
+    func testMoreTomatoesAreSmaller() {
+        let sizes = [5, 20, 60, 150].map { pile($0).tomatoes.map(\.radius).max()! }
+        XCTAssertEqual(sizes, sizes.sorted(by: >))
     }
 }

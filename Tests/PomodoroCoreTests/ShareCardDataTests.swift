@@ -56,4 +56,55 @@ final class ShareCardDataTests: XCTestCase {
         let data = ShareCardData(records: [WorkRecord(start: now, seconds: 1500, completed: true)], now: now)
         XCTAssertEqual(data.apps, [])
     }
+
+    // MARK: Food label
+
+    /// A week with one 1,000-second session, so 10 seconds in an app is 1%.
+    private func week(apps: [String: Int], hiddenApps: Set<String> = []) -> ShareCardData {
+        let now = Date()
+        return ShareCardData(records: [WorkRecord(start: now, seconds: 1000, completed: true, apps: apps)], now: now, hiddenApps: hiddenApps)
+    }
+
+    func testPercentIsOfTheWholeWeek() {
+        let data = week(apps: [:])
+        XCTAssertEqual(data.percent(of: 1000), 100)
+        XCTAssertEqual(data.percent(of: 336), 34)
+        XCTAssertEqual(data.percent(of: 0), 0)
+        XCTAssertEqual(ShareCardData(records: [], now: Date()).percent(of: 0), 0)
+    }
+
+    func testAppsUnderFivePercentAreTraces() {
+        XCTAssertEqual(week(apps: ["Notion": 400, "Figma": 250, "Safari": 50, "Slack": 44]).smallPrint,
+                       "INGREDIENTS: Notion 40%, Figma 25%, Safari 5%. May contain traces of Slack.")
+        XCTAssertEqual(week(apps: ["Notion": 900, "Mail": 30, "Slack": 20, "Notes": 10]).smallPrint,
+                       "INGREDIENTS: Notion 90%. May contain traces of Mail, Slack and Notes.")
+    }
+
+    func testNoTracesWhenEveryAppIsBigEnough() {
+        XCTAssertEqual(week(apps: ["Notion": 600, "Figma": 400]).smallPrint, "INGREDIENTS: Notion 60%, Figma 40%.")
+    }
+
+    func testOnlyTraces() {
+        XCTAssertEqual(week(apps: ["Mail": 30, "Slack": 20]).smallPrint, "May contain traces of Mail and Slack.")
+    }
+
+    func testHiddenAppsArentInTheSmallPrint() {
+        XCTAssertEqual(week(apps: ["Notion": 600, "Figma": 350, "Slack": 20], hiddenApps: ["Figma", "Slack"]).smallPrint, "INGREDIENTS: Notion 60%.")
+    }
+
+    func testSmallPrintEndsWithTheBestHours() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let days = (1...6).map { calendar.date(from: DateComponents(year: 2026, month: 10, day: $0, hour: 9 + $0 % 2))! }
+        let now = calendar.date(from: DateComponents(year: 2026, month: 10, day: 6, hour: 18))!
+        func data(apps: [String: Int]) -> ShareCardData {
+            ShareCardData(records: days.map { WorkRecord(start: $0, seconds: 1000, completed: true, apps: apps) }, now: now, calendar: calendar)
+        }
+        XCTAssertEqual(data(apps: ["Notion": 1000]).smallPrint, "INGREDIENTS: Notion 100%. Best enjoyed 9–11am.")
+        XCTAssertEqual(data(apps: [:]).smallPrint, "Best enjoyed 9–11am.")
+    }
+
+    func testSmallPrintIsEmptyWithNothingToSay() {
+        XCTAssertEqual(week(apps: [:]).smallPrint, "")
+    }
 }

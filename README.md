@@ -12,7 +12,7 @@ A Pomodoro timer that lives in your Mac's menu bar. The tomato ripens from green
 - Light or dark, following your Mac or set in Settings
 - Statistics: a log of each week showing when you focused each day, best focus hours, and which apps you focused in
 - Share your week as an Instagram Story image (1080×1920), or copy a transparent sticker to paste over your own photo
-- Share your week's harvest: a basket with one tomato per finished session
+- Share your week's harvest: a pile with one tomato per finished session
 
 Everything stays on your Mac. App tracking records only app names and seconds, and can be turned off in Settings.
 

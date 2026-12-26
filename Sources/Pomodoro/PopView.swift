@@ -145,6 +145,8 @@ enum TomatoArt {
     private static let green = RGB(red: 0.25, green: 0.62, blue: 0.34)
     private static let stem = RGB(red: 0.18, green: 0.48, blue: 0.26)
     private static let ink = Color(red: 0.20, green: 0.07, blue: 0.05)
+    static let leafGreen = paint(green)
+    static let stemGreen = paint(stem)
 
     enum Face {
         case awake, blinking, winking
@@ -169,6 +171,32 @@ enum TomatoArt {
         context.stroke(shine, with: .color(.white.opacity(0.42)), style: line(5))
         leaf(context, greyness: greyness)
         draw(face, in: context, y: 70)
+    }
+
+    /// A tomato whose fruit is centred on a point and `width` across, for pictures with more than one.
+    static func tomato(_ context: GraphicsContext, at centre: CGPoint, width: CGFloat, tilt: Double = 0, color: RGB = Ripeness.red, face: Face = .awake) {
+        var context = context
+        context.translateBy(x: centre.x, y: centre.y)
+        context.rotate(by: .degrees(tilt))
+        context.scaleBy(x: width / 92, y: width / 92)
+        context.translateBy(x: -60, y: -68)
+        tomato(context, color: color, face: face)
+    }
+
+    /// The yellow flower a tomato grows from.
+    static func flower(_ context: GraphicsContext, at centre: CGPoint, width: CGFloat) {
+        for petal in 0..<5 {
+            var context = context
+            context.translateBy(x: centre.x, y: centre.y)
+            context.rotate(by: .degrees(Double(petal) * 72))
+            context.scaleBy(x: width / 100, y: width / 100)
+            var path = Path()
+            path.move(to: p(0, 0))
+            path.addCurve(to: p(0, -50), control1: p(22, -14), control2: p(12, -38))
+            path.addCurve(to: p(0, 0), control1: p(-12, -38), control2: p(-22, -14))
+            context.fill(path, with: .color(seed))
+        }
+        context.fill(oval(centre.x, centre.y, width * 0.11, width * 0.11), with: .color(Color(red: 0.95, green: 0.66, blue: 0.23)))
     }
 
     /// A glass of juice with a slice on the rim; `level` is how full it is, from 0 to 1.

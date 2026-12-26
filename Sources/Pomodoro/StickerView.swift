@@ -32,65 +32,79 @@ enum StickerStyle: CaseIterable, Identifiable {
     }
 }
 
-/// Compact week stats on a transparent background, to paste over a photo in an Instagram Story.
+/// The week as seven tomatoes on a vine, on a transparent background, to paste over a photo in an Instagram Story.
+/// The more focus a day had, the bigger and redder its tomato. A day without any is still a flower.
 struct StickerView: View {
     let data: ShareCardData
     let style: StickerStyle
 
     var body: some View {
-        VStack(spacing: 36) {
-            HStack(spacing: 16) {
-                TomatoView().frame(width: 64, height: 64)
-                Text("Ripe").font(.system(size: 60, weight: .bold, design: .rounded))
+        VStack(spacing: 0) {
+            TimeFormat.styled(data.weekSeconds, size: 236, units: 0.55) { .system(size: $0, weight: .heavy, design: .rounded) }
+                .tracking(-5)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .frame(height: 214)
+            Canvas { context, size in draw(in: context, size: size) }.frame(height: 336)
+            HStack(alignment: .firstTextBaseline) {
+                Text("focused this week").font(.system(size: 52, weight: .semibold, design: .rounded))
+                Spacer()
+                Text("Ripe").font(.system(size: 60, weight: .heavy, design: .rounded))
             }
-            VStack(spacing: 0) {
-                Text(TimeFormat.duration(data.weekSeconds))
-                    .font(.system(size: 150, weight: .bold, design: .rounded))
-                Text("focused this week").font(.system(size: 44, weight: .medium, design: .rounded))
-            }
-            bars
-            Text(summaryLine).font(.system(size: 44, weight: .semibold, design: .rounded))
-            if !data.apps.isEmpty {
-                VStack(spacing: 10) {
-                    ForEach(data.apps) { app in
-                        HStack {
-                            Text(app.name).lineLimit(1).truncationMode(.tail)
-                            Spacer(minLength: 32)
-                            Text(TimeFormat.duration(app.seconds)).monospacedDigit()
-                        }
-                    }
-                }
-                .font(.system(size: 42, weight: .semibold, design: .rounded))
-                .frame(width: 640)
-            }
+            .padding(.horizontal, 26)
         }
         .foregroundStyle(style.color)
-        .shadow(color: style.shadow, radius: 10)
+        .frame(width: 960)
+        .shadow(color: style.shadow, radius: 12)
         .padding(40) // room for the shadow so it isn't clipped
-        .frame(width: 900)
     }
 
-    private var summaryLine: String {
-        let sessions = "\(data.weekSessions) \(data.weekSessions == 1 ? "session" : "sessions")"
-        guard let start = data.bestHoursStart else { return sessions }
-        return "\(sessions) · Best \(TimeFormat.hourRange(start: start))"
-    }
+    private func draw(in context: GraphicsContext, size: CGSize) {
+        let most = Double(max(data.days.map(\.seconds).max() ?? 0, 1))
+        let shares = data.days.map { Double($0.seconds) / most }
+        var widths = shares.map { max(66, 168 * CGFloat($0.squareRoot())) } // so the area matches the time
+        let room = size.width - 60, shrink = min(room * 1.08 / widths.reduce(0, +), 1) // neighbours only just overlap
+        widths = widths.map { $0 * shrink }
+        let gap = (room - widths.reduce(0, +)) / CGFloat(widths.count - 1)
 
-    private var bars: some View {
-        let maxSeconds = max(data.days.map(\.seconds).max() ?? 0, 1)
+        context.stroke(vine(width: size.width), with: .color(TomatoArt.leafGreen), style: StrokeStyle(lineWidth: 13, lineCap: .round, lineJoin: .round))
         let symbols = Calendar.current.veryShortWeekdaySymbols
-        return HStack(alignment: .bottom, spacing: 28) {
-            ForEach(data.days) { day in
-                VStack(spacing: 12) {
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(style.color.opacity(day.seconds > 0 ? 1 : 0.35))
-                        .frame(width: 60, height: max(12, 180 * CGFloat(day.seconds) / CGFloat(maxSeconds)))
-                    Text(symbols[Calendar.current.component(.weekday, from: day.day) - 1])
-                        .font(.system(size: 34, weight: .semibold, design: .rounded))
-                }
+        var left: CGFloat = 30
+        for (index, day) in data.days.enumerated() {
+            let width = widths[index], x = left + width / 2
+            left += width + gap
+            let letter = Text(symbols[Calendar.current.component(.weekday, from: day.day) - 1])
+                .font(.system(size: 42, weight: .bold, design: .rounded))
+                .foregroundColor(style.color)
+            context.draw(letter, at: CGPoint(x: x, y: 312))
+            guard day.seconds > 0 else {
+                TomatoArt.flower(context, at: CGPoint(x: x, y: vineHeight(x) + 44), width: width)
+                continue
             }
+            let scale = width / 92, stalk = x + 8 * scale // its stalk leans right
+            let centre = CGPoint(x: x, y: vineHeight(stalk) + 22 + 59 * scale)
+            var branch = Path()
+            branch.move(to: CGPoint(x: stalk, y: vineHeight(stalk)))
+            branch.addLine(to: CGPoint(x: stalk, y: centre.y - 58 * scale))
+            context.stroke(branch, with: .color(TomatoArt.stemGreen), style: StrokeStyle(lineWidth: 6 * scale, lineCap: .round))
+            TomatoArt.tomato(context, at: centre, width: width, color: Ripeness.color(fraction: 0.12 + 0.88 * shares[index]),
+                             face: shares[index] == 1 ? .patted(mouthOpen: 0) : .awake)
         }
-        .frame(height: 240, alignment: .bottom)
+    }
+
+    private func vineHeight(_ x: CGFloat) -> CGFloat { 46 + 26 * sin(x / 150 + 0.4) }
+
+    /// Ends in a curl.
+    private func vine(width: CGFloat) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 8, y: vineHeight(8)))
+        for x in stride(from: 8, through: width - 40, by: 4) { path.addLine(to: CGPoint(x: x, y: vineHeight(x))) }
+        let curl = CGPoint(x: width - 40, y: vineHeight(width - 40) - 19)
+        for turn in stride(from: 0, through: 1, by: 0.04) {
+            let angle = .pi / 2 - turn * 4.4, radius = 19 * (1 - 0.5 * turn)
+            path.addLine(to: CGPoint(x: curl.x + radius * cos(angle), y: curl.y + radius * sin(angle)))
+        }
+        return path
     }
 }
 

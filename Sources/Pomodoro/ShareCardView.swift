@@ -2,81 +2,93 @@ import AppKit
 import PomodoroCore
 import SwiftUI
 
-/// 1080×1920 Instagram Story card for the past week.
+/// 1080×1920 Instagram Story card for the past week: the food label on a box of tomatoes.
 struct ShareCardView: View {
     let data: ShareCardData
-    private let cream = Color(red: 1, green: 0.96, blue: 0.92)
-
-    /// With apps on the card, the ring, bars and gaps shrink so everything fits in 1920pt.
-    private var compact: Bool { !data.apps.isEmpty }
 
     var body: some View {
-        VStack(spacing: compact ? 48 : 70) {
-            HStack(spacing: 24) {
-                TomatoView().frame(width: 96, height: 96)
-                Text("Ripe").font(.system(size: 88, weight: .bold, design: .rounded))
+        VStack(spacing: 40) {
+            label
+            HStack(alignment: .firstTextBaseline) {
+                Text("Ripe").font(.system(size: 60, weight: .black)).tracking(-1)
+                Spacer()
+                Text(data.dates).font(.system(size: 42, weight: .heavy))
             }
-            ZStack {
-                Circle().stroke(cream.opacity(0.25), lineWidth: 36)
-                Circle().trim(from: 0, to: 0.75)
-                    .stroke(cream, style: StrokeStyle(lineWidth: 36, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                VStack(spacing: 8) {
-                    Text(TimeFormat.duration(data.weekSeconds))
-                        .font(.system(size: compact ? 104 : 130, weight: .bold, design: .rounded))
-                    Text("focused this week").font(.system(size: 44, weight: .medium, design: .rounded))
-                }
-            }
-            .frame(width: compact ? 460 : 620, height: compact ? 460 : 620)
-            bars
-            VStack(spacing: 18) {
-                Text("\(data.weekSessions) \(data.weekSessions == 1 ? "session" : "sessions") this week")
-                if let start = data.bestHoursStart {
-                    Text("Best: \(TimeFormat.hourRange(start: start))")
-                }
-            }
-            .font(.system(size: 52, weight: .semibold, design: .rounded))
-            if compact { apps }
         }
-        .foregroundStyle(cream)
-        .frame(width: 1080, height: 1920)
-        .background(LinearGradient(colors: [Color(red: 1, green: 0.45, blue: 0.36), Color(red: 0.80, green: 0.20, blue: 0.19)],
-                                   startPoint: .top, endPoint: .bottom))
+        .foregroundStyle(.black)
+        .lineLimit(1)
+        .minimumScaleFactor(0.6) // for very long weeks
+        .frame(width: 880)
+        .padding(.top, 552)
+        .frame(width: 1080, height: 1920, alignment: .top)
+        .background {
+            Canvas { context, _ in TomatoArt.tomato(context, at: CGPoint(x: 540, y: 438), width: 560) } // looks over the label
+                .background(Color(red: 1, green: 0.82, blue: 0.30))
+        }
     }
 
-    private var bars: some View {
-        let maxSeconds = max(data.days.map(\.seconds).max() ?? 0, 1)
-        let symbols = Calendar.current.veryShortWeekdaySymbols
-        return HStack(alignment: .bottom, spacing: 36) {
+    private var label: some View {
+        VStack(spacing: 0) {
+            Text("Focus Facts").font(.system(size: 183, weight: .black)).tracking(-7).frame(height: 176)
+            rule(3)
+            row(Text("\(data.weekSessions) \(data.weekSessions == 1 ? "serving" : "servings") this week").font(.system(size: 43)), height: 58)
+            row(Text("Serving size").font(.system(size: 43, weight: .heavy)), Text("1 tomato").font(.system(size: 43, weight: .heavy)), height: 54)
+            rule(26).padding(.top, 6)
+            row(Text("Focus").font(.system(size: 88, weight: .black)),
+                TimeFormat.styled(data.weekSeconds, size: 124, units: 0.7) { .system(size: $0, weight: .black) }.tracking(-3), height: 126)
+            rule(13)
+            row(Text(""), Text("% of week").font(.system(size: 33, weight: .heavy)), height: 46)
             ForEach(data.days) { day in
-                VStack(spacing: 16) {
-                    RoundedRectangle(cornerRadius: 14)
-                        .fill(cream.opacity(day.seconds > 0 ? 1 : 0.3))
-                        .frame(width: 80, height: max(16, (compact ? 220 : 300) * CGFloat(day.seconds) / CGFloat(maxSeconds)))
-                    Text(symbols[Calendar.current.component(.weekday, from: day.day) - 1])
-                        .font(.system(size: 40, weight: .semibold, design: .rounded))
-                }
+                rule(2)
+                row(Text(day.day.formatted(.dateTime.weekday(.wide))).font(.system(size: 41, weight: .heavy))
+                        + Text("  \(TimeFormat.duration(day.seconds))").font(.system(size: 41)),
+                    Text("\(data.percent(of: day.seconds))%").font(.system(size: 41, weight: .heavy)), height: 52)
+            }
+            rule(26)
+            if !data.smallPrint.isEmpty {
+                Text(data.smallPrint)
+                    .font(.system(size: 35, weight: .medium))
+                    .lineSpacing(3)
+                    .lineLimit(6)
+                    .minimumScaleFactor(1)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 14)
             }
         }
-        .frame(height: compact ? 290 : 380, alignment: .bottom)
+        .padding(EdgeInsets(top: 6, leading: 34, bottom: 26, trailing: 34))
+        .background(.white)
+        .overlay(Rectangle().strokeBorder(.black, lineWidth: 7))
     }
 
-    private var apps: some View {
-        VStack(spacing: 14) {
-            Text("Top apps").font(.system(size: 40, weight: .bold, design: .rounded)).opacity(0.85)
-            ForEach(data.apps) { app in
-                HStack {
-                    Text(app.name).lineLimit(1).truncationMode(.tail)
-                    Spacer(minLength: 32)
-                    Text(TimeFormat.duration(app.seconds)).monospacedDigit()
-                }
-                .font(.system(size: 44, weight: .semibold, design: .rounded))
-            }
+    private func row(_ left: Text, _ right: Text? = nil, height: CGFloat) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            left
+            Spacer()
+            right
         }
-        .padding(.horizontal, 48)
-        .padding(.vertical, 32)
-        .frame(width: 820)
-        .background(cream.opacity(0.15), in: RoundedRectangle(cornerRadius: 36))
+        .frame(height: height)
+    }
+
+    private func rule(_ height: CGFloat) -> some View {
+        Rectangle().frame(height: height)
+    }
+}
+
+extension ShareCardData {
+    /// "20 – 26 Dec". Only breaks at the dash.
+    var dates: String {
+        guard let first = days.first?.day, let last = days.last?.day else { return "" }
+        return (first..<last).formatted(.interval.day().month(.abbreviated)).replacingOccurrences(of: " ", with: "\u{A0}")
+    }
+}
+
+extension TimeFormat {
+    /// A duration with its units smaller than its numbers; `units` is how much smaller.
+    static func styled(_ seconds: Int, size: CGFloat, units: CGFloat, font: (CGFloat) -> Font) -> Text {
+        duration(seconds).reduce(Text("")) { text, character in
+            text + Text(String(character)).font(font(character.isNumber ? size : character == " " ? size * 0.7 : size * units))
+        }
     }
 }
 
