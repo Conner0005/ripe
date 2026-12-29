@@ -34,7 +34,7 @@ struct LabelPicker: View {
             .contentShape(Rectangle())
         }
         .menuStyle(.button)
-        .buttonStyle(.plain)
+        .buttonStyle(SteadyButtonStyle())
         .menuIndicator(.hidden)
         .fixedSize()
         .help("What this session is for")

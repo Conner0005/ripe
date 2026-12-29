@@ -259,7 +259,7 @@ struct StatsView: View {
                     Text(stickerCopied ? "Copied" : "Copy sticker")
                 }
                 .menuStyle(.button)
-                .buttonStyle(PillButtonStyle())
+                .buttonStyle(PillButtonStyle(opensMenu: true))
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .help("Copy your week without a background, to paste into an Instagram Story")
@@ -276,7 +276,7 @@ struct StatsView: View {
                     Text("Share week")
                 }
                 .menuStyle(.button)
-                .buttonStyle(PillButtonStyle(solid: true))
+                .buttonStyle(PillButtonStyle(solid: true, opensMenu: true))
                 .menuIndicator(.hidden)
                 .fixedSize()
             } else if cardsRendered {

@@ -64,7 +64,7 @@ struct TimelineTrack: View {
                     .contentShape(Rectangle())
             }
             .menuStyle(.button)
-            .buttonStyle(.plain)
+            .buttonStyle(SteadyButtonStyle())
             .menuIndicator(.hidden)
             .fixedSize()
             .help("\(block.label ?? "No label") · \(title). Click to change the label or delete it.")

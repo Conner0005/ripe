@@ -65,9 +65,17 @@ private struct WindowAppearance: NSViewRepresentable {
     }
 }
 
+/// For a button that opens a menu. It never looks pressed, because the menu swallows the end of the click
+/// and SwiftUI would leave the button dimmed long after the menu closed.
+struct SteadyButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
+}
+
 /// A button in Statistics: solid for the main action, outlined otherwise.
 struct PillButtonStyle: ButtonStyle {
     var solid = false
+    /// Never looks pressed, for the same reason as `SteadyButtonStyle`.
+    var opensMenu = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -78,6 +86,6 @@ struct PillButtonStyle: ButtonStyle {
             .background(solid ? Theme.ink : Theme.window, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(solid ? Color.clear : Theme.line))
             .contentShape(Rectangle())
-            .opacity(configuration.isPressed ? 0.7 : 1)
+            .opacity(configuration.isPressed && !opensMenu ? 0.7 : 1)
     }
 }
