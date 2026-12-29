@@ -14,7 +14,7 @@ struct RunningSession: Equatable {
 
 /// A day's sessions along the clock, coloured by label. Sessions ended early are fainter,
 /// and pauses show as faint gaps.
-/// Clicking a session changes its label.
+/// Clicking a session offers to change its label or delete it.
 struct TimelineTrack: View {
     let blocks: [DayLog.Block]
     let session: RunningSession?
@@ -22,6 +22,7 @@ struct TimelineTrack: View {
     let settings: PomodoroSettings
     let records: [WorkRecord]
     let setLabel: (String?, Int) -> Void
+    let delete: (WorkRecord) -> Void
 
     var body: some View {
         GeometryReader { geo in
@@ -55,6 +56,8 @@ struct TimelineTrack: View {
                     .pickerStyle(.inline)
                     .labelsHidden()
                 }
+                Divider()
+                Button("Delete Session…", role: .destructive) { delete(records[index]) }
             } label: {
                 shape
                     .frame(minWidth: 10, alignment: .leading) // very short sessions stay clickable
@@ -64,7 +67,7 @@ struct TimelineTrack: View {
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("\(block.label ?? "No label") · \(title). Click to change the label.")
+            .help("\(block.label ?? "No label") · \(title). Click to change the label or delete it.")
             .accessibilityLabel("\(block.label ?? "No label"), \(title)")
         } else {
             shape

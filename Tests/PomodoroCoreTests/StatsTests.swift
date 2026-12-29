@@ -76,6 +76,28 @@ final class StatsStoreTests: XCTestCase {
         XCTAssertEqual(store.records[0].label, "A")
     }
 
+    func testDeletingRemovesOnlyThatSession() throws {
+        let first = WorkRecord(start: Date(timeIntervalSince1970: 1_000_000), seconds: 1500, completed: true, apps: ["Xcode": 1500], label: "A")
+        let slip = WorkRecord(start: Date(timeIntervalSince1970: 1_002_000), seconds: 8, completed: false)
+        let last = WorkRecord(start: Date(timeIntervalSince1970: 1_003_000), seconds: 1500, completed: true)
+        let store = StatsStore(fileURL: fileURL)
+        for record in [first, slip, last] { try store.append(record) }
+        try store.delete(slip)
+        XCTAssertEqual(store.records, [first, last])
+        XCTAssertEqual(StatsStore(fileURL: fileURL).records, [first, last])
+        try store.delete(slip) // already gone
+        XCTAssertEqual(StatsStore(fileURL: fileURL).records, [first, last])
+    }
+
+    func testFailedDeleteLeavesTheSessionAlone() throws {
+        let record = WorkRecord(start: Date(timeIntervalSince1970: 1_000_000), seconds: 60, completed: true)
+        let store = StatsStore(fileURL: fileURL)
+        try store.append(record)
+        try FileManager.default.removeItem(at: dir)
+        XCTAssertThrowsError(try store.delete(record))
+        XCTAssertEqual(store.records, [record])
+    }
+
     func testAppsRoundTripAndNilIsNotWritten() throws {
         let withApps = WorkRecord(start: Date(timeIntervalSince1970: 1_000_000), seconds: 60, completed: true, apps: ["Xcode": 60])
         let without = WorkRecord(start: Date(timeIntervalSince1970: 1_000_100), seconds: 30, completed: false)

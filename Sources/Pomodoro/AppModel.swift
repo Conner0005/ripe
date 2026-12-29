@@ -160,6 +160,34 @@ final class AppModel: ObservableObject {
         refreshSummary()
     }
 
+    /// Asks first, because a deleted session can't be brought back.
+    func delete(_ record: WorkRecord) {
+        let when = record.start.formatted(.dateTime.weekday(.wide).day().month(.wide).hour().minute())
+        let units: Set<Duration.UnitsFormatStyle.Unit> = record.seconds < 60 ? [.seconds] : [.hours, .minutes]
+        let length = Duration.seconds(record.seconds).formatted(.units(allowed: units, width: .wide, fractionalPart: .hide(rounded: .down)))
+        // Sessions ended early never counted towards the streak.
+        let countsInStreak = record.completed && settings.goalEnabled
+        let alert = NSAlert()
+        alert.messageText = "Delete this session?"
+        alert.informativeText = """
+            \([record.label, when, length].compactMap { $0 }.joined(separator: ", "))
+
+            It comes off your totals\(countsInStreak ? ", streak" : "") and share cards. You can’t undo this.
+            """
+        let button = alert.addButton(withTitle: "Delete")
+        button.hasDestructiveAction = true
+        button.keyEquivalent = "" // so pressing Return can’t delete it by accident
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true) // or it could open behind another app
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        do {
+            try statsStore.delete(record)
+        } catch {
+            NSAlert(error: error).runModal()
+        }
+        refreshSummary()
+    }
+
     /// Plays the break-time animation; `next` is nil after the last session.
     func showPop(next: Phase?) {
         var title = "All done!", subtitle = "That was your last session"

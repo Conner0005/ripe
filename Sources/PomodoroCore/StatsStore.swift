@@ -37,6 +37,15 @@ public final class StatsStore {
         records = updated
     }
 
+    /// Deletes a saved session for good. If saving fails, nothing changes.
+    public func delete(_ record: WorkRecord) throws {
+        guard let index = records.firstIndex(of: record) else { return }
+        var updated = records
+        updated.remove(at: index)
+        try write(updated)
+        records = updated
+    }
+
     private func write(_ records: [WorkRecord]) throws {
         try JSONEncoder().encode(records).write(to: fileURL, options: .atomic)
     }

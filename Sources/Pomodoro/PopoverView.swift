@@ -93,7 +93,7 @@ struct PopoverView: View {
         let axis = HourAxis(blocks: blocks + [session?.block].compactMap { $0 }, hours: model.settings.workingHours)
         return VStack(spacing: 5) {
             TimelineTrack(blocks: blocks, session: session, axis: axis, settings: model.settings,
-                          records: model.records, setLabel: { model.setLabel($0, forRecord: $1) })
+                          records: model.records, setLabel: { model.setLabel($0, forRecord: $1) }, delete: { model.delete($0) })
                 .frame(height: 32)
                 .padding(.vertical, 7)
                 .background(Theme.track, in: RoundedRectangle(cornerRadius: 8))

@@ -118,7 +118,7 @@ struct StatsView: View {
                             .frame(width: dayWidth, alignment: .leading)
                         TimelineTrack(blocks: day.blocks, session: isToday ? session : nil, axis: axis,
                                       settings: model.settings, records: model.records,
-                                      setLabel: { model.setLabel($0, forRecord: $1) })
+                                      setLabel: { model.setLabel($0, forRecord: $1) }, delete: { model.delete($0) })
                             .frame(height: 22)
                         Text(TimeFormat.duration(day.seconds))
                             .monospacedDigit()
@@ -137,7 +137,7 @@ struct StatsView: View {
                     Text("after \(FocusInsights.minimumSessions) sessions")
                 }
                 Spacer()
-                Text("Click a session to change its label")
+                Text("Click a session to relabel or delete it")
             }
             .font(.callout)
             .foregroundStyle(Theme.muted)
